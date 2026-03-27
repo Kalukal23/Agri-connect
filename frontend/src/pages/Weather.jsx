@@ -18,7 +18,7 @@ const Weather = () => {
 
   const fetchWeather = async () => {
     try {
-      const response = await axios.get(`/api/weather?location=${user.location || 'Addis Ababa'}`);
+      const response = await axios.get('/api/weather');
       setWeather(response.data);
       
       if (response.data.forecast_data?.list) {
@@ -253,7 +253,7 @@ const Weather = () => {
           {/* Page Header */}
           <div className="mb-2">
             <h1 className="text-3xl font-bold text-gray-900">{t('weather.title')}</h1>
-            <p className="text-gray-600 mt-1">{t('weather.current')} {user.location || 'Addis Ababa'}</p>
+            <p className="text-gray-600 mt-1">{t('weather.current')} {weather?.location || user.location || 'Addis Ababa'}</p>
           </div>
 
           {/* Current Weather Card */}

@@ -7,10 +7,21 @@ const { authenticateToken } = require('../middleware/auth');
 // Get weather forecast
 router.get('/', authenticateToken, async (req, res) => {
   try {
-    const { location } = req.query;
-    
+    let location = req.query.location?.trim();
+
+    // Default to the authenticated user's saved location when no query location is provided.
     if (!location) {
-      return res.status(400).json({ error: 'Location parameter is required' });
+      const userResult = await pool.query(
+        'SELECT location FROM users WHERE id = $1 LIMIT 1',
+        [req.user.id]
+      );
+      location = userResult.rows[0]?.location?.trim();
+    }
+
+    if (!location) {
+      return res.status(400).json({
+        error: 'No location found. Please update your profile location first.'
+      });
     }
 
     // Check cache (less than 1 hour old)
@@ -55,6 +66,7 @@ router.get('/', authenticateToken, async (req, res) => {
       const weatherData = {
         location,
         temperature: currentWeather.data.main.temp,
+        description: currentWeather.data.weather?.[0]?.description || '',
         rainfall: currentWeather.data.rain?.['1h'] || 0,
         humidity: currentWeather.data.main.humidity,
         wind_speed: currentWeather.data.wind.speed,

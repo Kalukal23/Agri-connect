@@ -1,4 +1,5 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import PrivateRoute from './components/PrivateRoute';
@@ -28,11 +29,46 @@ import FarmerAdvice from './pages/FarmerAdvice';
 import FarmerQuestions from './pages/FarmerQuestions';
 import Profile from './pages/Profile';
 
+function ScrollToTopOnAuthPages() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (pathname === '/login' || pathname === '/register') {
+      const startY = window.scrollY;
+      const durationMs = 450;
+      const startTime = performance.now();
+      let animationFrameId;
+
+      const easeInOutCubic = (t) => (
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+      );
+
+      const animate = (now) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / durationMs, 1);
+        const eased = easeInOutCubic(progress);
+        const nextY = startY * (1 - eased);
+        window.scrollTo(0, nextY);
+
+        if (progress < 1) {
+          animationFrameId = window.requestAnimationFrame(animate);
+        }
+      };
+
+      animationFrameId = window.requestAnimationFrame(animate);
+      return () => window.cancelAnimationFrame(animationFrameId);
+    }
+  }, [pathname]);
+
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <ToastProvider>
         <Router>
+          <ScrollToTopOnAuthPages />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
