@@ -4,9 +4,10 @@ import ExtensionLayout from '../../components/ExtensionLayout';
 import { useToast } from '../../context/ToastContext';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
+import { formatDate } from '../../i18n/formatters';
 
 const ManageAdvice = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +27,7 @@ const ManageAdvice = () => {
 
   const fetchArticles = async () => {
     try {
-      const response = await axios.get('/api/extension/advice');
+      const response = await axios.get('/api/extension/my-advice');
       setArticles(response.data);
     } catch (error) {
       console.error('Error fetching articles:', error);
@@ -174,6 +175,18 @@ const ManageAdvice = () => {
 
   const categories = [...new Set(articles.map(a => a.category).filter(Boolean))];
 
+  const getCategoryLabel = (category) => {
+    if (!category) return '';
+    const key = `dynamic.categories.${category.toLowerCase()}`;
+
+    // In Amharic mode, don't fall back to English category names.
+    if (i18n.language === 'am') {
+      return i18n.exists(key) ? t(key) : '';
+    }
+
+    return i18n.exists(key) ? t(key) : category;
+  };
+
   if (loading) {
     return (
       <ExtensionLayout>
@@ -298,9 +311,13 @@ const ManageAdvice = () => {
               onChange={(e) => setSelectedCategory(e.target.value)}
             >
               <option value="all">{t('advice.allCategories')}</option>
-              {categories.map(category => (
-                <option key={category} value={category}>{category}</option>
-              ))}
+              {categories
+                .filter((category) => i18n.language !== 'am' || getCategoryLabel(category))
+                .map((category) => (
+                  <option key={category} value={category}>
+                    {getCategoryLabel(category) || category}
+                  </option>
+                ))}
             </select>
           </div>
         </div>
@@ -330,9 +347,9 @@ const ManageAdvice = () => {
                 <div className="flex justify-between items-start gap-4">
                   <div className="flex-1">
                     <h2 className="text-2xl font-bold text-gray-900 mb-2 leading-tight">{article.title}</h2>
-                    {article.category && (
+                    {article.category && getCategoryLabel(article.category) && (
                       <span className="inline-block text-xs font-medium text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
-                        {article.category}
+                        {getCategoryLabel(article.category)}
                       </span>
                     )}
                   </div>
@@ -364,7 +381,7 @@ const ManageAdvice = () => {
                   <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
-                  {t('advice.publishedOn')} {new Date(article.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                  {t('advice.publishedOn')} {formatDate(article.created_at)}
                 </div>
               </div>
             </article>

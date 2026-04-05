@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Navbar from './Navbar';
+import { getImageUrl } from '../utils/mediaUtils';
 
 const AdminLayout = ({ children }) => {
   const { user } = useAuth();
@@ -13,7 +14,7 @@ const AdminLayout = ({ children }) => {
   // Update profile photo URL whenever user changes
   useEffect(() => {
     if (user?.profile_photo) {
-      setProfilePhotoUrl(`/api/uploads/profiles/${user.profile_photo}?t=${Date.now()}`);
+      setProfilePhotoUrl(getImageUrl(user.profile_photo, 'profiles'));
     } else {
       setProfilePhotoUrl(null);
     }
@@ -39,20 +40,11 @@ const AdminLayout = ({ children }) => {
       )
     },
     {
-      path: '/admin/weather-alerts',
-      label: t('admin.weatherAlerts'),
+      path: '/admin/officers',
+      label: t('admin.manageOfficers'),
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-        </svg>
-      )
-    },
-    {
-      path: '/admin/sms',
-      label: t('admin.smsLogs'),
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
         </svg>
       )
     },

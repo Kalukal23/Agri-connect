@@ -311,19 +311,19 @@ const AdminDashboard = () => {
                 </div>
               </Link>
 
-              <Link to="/admin/weather-alerts" className="group bg-white rounded-xl shadow-sm border-2 border-gray-200 p-6 hover:border-orange-400 hover:shadow-lg transition-all duration-200">
+              <Link to="/admin/officers" className="group bg-white rounded-xl shadow-sm border-2 border-gray-200 p-6 hover:border-teal-400 hover:shadow-lg transition-all duration-200">
                 <div className="flex items-start gap-4">
-                  <div className="bg-orange-50 p-3 rounded-lg group-hover:bg-orange-100 transition-colors">
-                    <svg className="w-7 h-7 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  <div className="bg-teal-50 p-3 rounded-lg group-hover:bg-teal-100 transition-colors">
+                    <svg className="w-7 h-7 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                     </svg>
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-lg font-bold text-gray-900 mb-1 group-hover:text-orange-600 transition-colors">{t('admin.weatherAlerts')}</h3>
-                    <p className="text-sm text-gray-600 leading-relaxed">{t('admin.createAlert')}</p>
+                    <h3 className="text-lg font-bold text-gray-900 mb-1 group-hover:text-teal-600 transition-colors">{t('admin.manageOfficers')}</h3>
+                    <p className="text-sm text-gray-600 leading-relaxed">{t('admin.pendingApprovals')} & {t('admin.verificationDocument')}</p>
                   </div>
                 </div>
-                <div className="mt-4 flex items-center text-sm font-medium text-orange-600 group-hover:translate-x-1 transition-transform">
+                <div className="mt-4 flex items-center text-sm font-medium text-teal-600 group-hover:translate-x-1 transition-transform">
                   <span>{t('common.view')}</span>
                   <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -331,25 +331,6 @@ const AdminDashboard = () => {
                 </div>
               </Link>
 
-              <Link to="/admin/sms" className="group bg-white rounded-xl shadow-sm border-2 border-gray-200 p-6 hover:border-purple-400 hover:shadow-lg transition-all duration-200">
-                <div className="flex items-start gap-4">
-                  <div className="bg-purple-50 p-3 rounded-lg group-hover:bg-purple-100 transition-colors">
-                    <svg className="w-7 h-7 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="text-lg font-bold text-gray-900 mb-1 group-hover:text-purple-600 transition-colors">{t('admin.smsLogs')}</h3>
-                    <p className="text-sm text-gray-600 leading-relaxed">{t('admin.viewLogs')}</p>
-                  </div>
-                </div>
-                <div className="mt-4 flex items-center text-sm font-medium text-purple-600 group-hover:translate-x-1 transition-transform">
-                  <span>{t('common.view')}</span>
-                  <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </div>
-              </Link>
 
               <Link to="/admin/analytics" className="group bg-white rounded-xl shadow-sm border-2 border-gray-200 p-6 hover:border-green-400 hover:shadow-lg transition-all duration-200">
                 <div className="flex items-start gap-4">

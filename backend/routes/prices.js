@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { authenticateToken, authorizeExtensionOfficer } = require('../middleware/auth');
+const { authenticateToken, authorize } = require('../middleware/auth');
 const { priceValidation, validate } = require('../middleware/validator');
 
 // Get all prices with crop and market details
@@ -15,7 +15,7 @@ router.get('/', authenticateToken, async (req, res) => {
       FROM prices p
       JOIN crops c ON p.crop_id = c.id
       JOIN markets m ON p.market_id = m.id
-      ORDER BY p.date_updated DESC
+      ORDER BY p.id DESC
     `);
     res.json(result.rows);
   } catch (error) {
@@ -25,7 +25,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // Create or update price (Extension Officer only)
-router.post('/', authenticateToken, authorizeExtensionOfficer, priceValidation, validate, async (req, res) => {
+router.post('/', authenticateToken, authorize(['extension_officer']), priceValidation, validate, async (req, res) => {
   try {
     const { crop_id, market_id, price } = req.body;
 
@@ -60,7 +60,7 @@ router.post('/', authenticateToken, authorizeExtensionOfficer, priceValidation, 
 });
 
 // Update price (Extension Officer only)
-router.patch('/:id', authenticateToken, authorizeExtensionOfficer, async (req, res) => {
+router.patch('/:id', authenticateToken, authorize(['extension_officer']), async (req, res) => {
   try {
     const { id } = req.params;
     const { price } = req.body;
@@ -86,7 +86,7 @@ router.patch('/:id', authenticateToken, authorizeExtensionOfficer, async (req, r
 });
 
 // Delete price (Extension Officer only)
-router.delete('/:id', authenticateToken, authorizeExtensionOfficer, async (req, res) => {
+router.delete('/:id', authenticateToken, authorize(['extension_officer']), async (req, res) => {
   try {
     const { id } = req.params;
     const result = await pool.query('DELETE FROM prices WHERE id = $1 RETURNING id', [id]);

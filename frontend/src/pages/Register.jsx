@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useTranslation } from 'react-i18next';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import axios from '../axios.config';
 
 const Register = () => {
   const { t } = useTranslation();
@@ -14,7 +15,8 @@ const Register = () => {
     phone: '+251',
     password: '',
     location: '',
-    role: 'farmer'
+    role: 'farmer',
+    verification_document: null
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -25,36 +27,94 @@ const Register = () => {
   const toast = useToast();
   const navigate = useNavigate();
 
-  // Ethiopian cities and regions
-  const ethiopianLocations = [
-    'Addis Ababa',
-    'Dire Dawa',
-    'Mekelle, Tigray',
-    'Gondar, Amhara',
-    'Bahir Dar, Amhara',
-    'Dessie, Amhara',
-    'Hawassa, Sidama',
-    'Jimma, Oromia',
-    'Adama, Oromia',
-    'Bishoftu, Oromia',
-    'Shashamane, Oromia',
-    'Nekemte, Oromia',
-    'Harar',
-    'Jijiga, Somali',
-    'Arba Minch, South Ethiopia',
-    'Wolaita Sodo, South Ethiopia',
-    'Dilla, South Ethiopia',
-    'Gambela',
-    'Assosa, Benishangul-Gumuz'
-  ];
+  const [ethiopianLocations, setEthiopianLocations] = useState([
+    'Addis Ababa', 'Adama', 'Arba Minch', 'Assosa', 'Bahir Dar', 
+    'Bishoftu', 'Dessie', 'Dilla', 'Dire Dawa', 'Gambela', 'Gondar', 
+    'Harar', 'Hawassa', 'Jijiga', 'Jimma', 'Mekelle', 'Nekemte', 
+    'Shashamane', 'Wolaita Sodo'
+  ]);
+
+  // Helper to map variations to canonical names
+  const normalizePlaceName = (name) => {
+    const mapping = {
+      'addis abeba': 'Addis Ababa',
+      'addisabeba': 'Addis Ababa',
+      'adis': 'Addis Ababa',
+      'bahirdar': 'Bahir Dar',
+      'diredawa': 'Dire Dawa',
+      'mekele': 'Mekelle'
+    };
+    return mapping[name.toLowerCase()] || name;
+  };
+  
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await axios.get('/api/weather-alerts/farmer-locations');
+        // Normalize active locations (same logic as weather-alerts)
+        const active = (Array.isArray(data) ? data : [])
+          .map(loc => loc.trim())
+          .filter(loc => loc.length >= 3 && !/^\d+$/.test(loc) && !loc.toLowerCase().includes('region')) // No "Region" names
+          // Title Case with robust spacing and canonical mapping
+          .map(loc => {
+            const raw = loc.split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+            return normalizePlaceName(raw);
+          });
+        
+        // Deduplicate against static list (prefer canonical name over partials or variations)
+        const filteredActive = active.filter(loc => {
+          // If the location is already represented by a static one (exactly, or by prefix/substring)
+          const isRedundant = ethiopianLocations.some(staticLoc => {
+            const locL = loc.toLowerCase();
+            const staticL = staticLoc.toLowerCase();
+            return (
+              locL === staticL || 
+              locL.startsWith(staticL + ',') || 
+              locL.startsWith(staticL + ' ') ||
+              staticL.startsWith(locL + ',') ||
+              staticL.startsWith(locL + ' ')
+            );
+          });
+          return !isRedundant;
+        });
+        
+        // Merge with initial list, remove duplicates, and sort
+        setEthiopianLocations(prev => {
+          const combined = Array.from(new Set([...filteredActive, ...prev]))
+            .sort((a, b) => a.localeCompare(b));
+          return combined;
+        });
+      } catch (e) {
+        console.error('Error fetching farmer locations:', e);
+      }
+    })();
+  }, []);
+
+  // Pre-translate and deduplicate based on localized names
+  const uniqueDisplayLocations = useMemo(() => {
+    const seen = new Set();
+    return ethiopianLocations
+      .map(loc => ({
+        raw: loc,
+        translated: t(`dynamic.regions.${loc.toLowerCase()}`, { defaultValue: loc })
+      }))
+      .filter(item => {
+        const transLower = item.translated.toLowerCase();
+        if (seen.has(transLower)) return false;
+        seen.add(transLower);
+        return true;
+      });
+  }, [ethiopianLocations, t]);
 
   const handleLocationChange = (e) => {
     const value = e.target.value;
     setFormData({ ...formData, location: value });
 
     if (value.length > 0) {
-      const filtered = ethiopianLocations.filter(loc =>
-        loc.toLowerCase().includes(value.toLowerCase())
+      const valLower = value.toLowerCase();
+      const filtered = uniqueDisplayLocations.filter(item =>
+        item.raw.toLowerCase().includes(valLower) || 
+        item.translated.toLowerCase().includes(valLower)
       );
       setFilteredLocations(filtered);
       setShowSuggestions(true);
@@ -101,27 +161,41 @@ const Register = () => {
 
     // Validate email format
     if (!formData.email.includes('@')) {
-      setError('Please enter a valid email address with @');
-      toast.error('Invalid email format');
+      setError(t('auth.emailAtError'));
+      toast.error(t('auth.invalidEmailFormat'));
       return;
     }
 
     // Validate phone number format
     const phoneRegex = /^\+251\d{9}$/;
     if (formData.phone && !phoneRegex.test(formData.phone)) {
-      setError('Phone number must be in format: +251xxxxxxxxx (9 digits after +251)');
-      toast.error('Invalid phone number format');
+      setError(t('auth.phoneFormatError'));
+      toast.error(t('auth.invalidPhoneFormat'));
+      return;
+    }
+
+    // For extension officer, document is required
+    if (formData.role === 'extension_officer' && !formData.verification_document) {
+      setError(t('auth.documentRequiredError'));
+      toast.error(t('auth.idDocumentRequired'));
       return;
     }
 
     setLoading(true);
 
     try {
-      await register(formData);
-      toast.success('Registration successful! Please log in.');
+      const data = new FormData();
+      Object.keys(formData).forEach(key => {
+        if (formData[key] !== null) {
+          data.append(key, formData[key]);
+        }
+      });
+
+      await register(data);
+      toast.success(t('auth.registrationSuccess'));
       navigate('/login');
     } catch (err) {
-      const errorMsg = err.response?.data?.error || 'Registration failed';
+      const errorMsg = err.response?.data?.error || t('auth.registrationFailed');
       setError(errorMsg);
       toast.error(errorMsg);
     } finally {
@@ -160,9 +234,12 @@ const Register = () => {
                   <input
                     type="text"
                     className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-green-500 focus:outline-none transition-colors"
-                    placeholder="John Doe"
+                    placeholder={t('auth.namePlaceholder')}
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    autoComplete="new-password"
+                    onFocus={(e) => e.target.removeAttribute('readonly')}
+                    readOnly
                     required
                   />
                 </div>
@@ -172,9 +249,12 @@ const Register = () => {
                   <input
                     type="email"
                     className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-green-500 focus:outline-none transition-colors"
-                    placeholder="your@email.com"
+                    placeholder={t('auth.emailPlaceholder')}
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    autoComplete="new-password"
+                    onFocus={(e) => e.target.removeAttribute('readonly')}
+                    readOnly
                     required
                   />
                 </div>
@@ -204,10 +284,13 @@ const Register = () => {
                       }
                     }}
                     pattern="\+251\d{9}"
-                    title="Phone number must start with +251 followed by 9 digits"
+                    title={t('auth.phoneFormatError')}
                     maxLength={13}
+                    autoComplete="new-password"
+                    onFocus={(e) => e.target.removeAttribute('readonly')}
+                    readOnly
                   />
-                  <p className="text-xs text-gray-500 mt-1">Format: +251xxxxxxxxx (9 digits)</p>
+                  <p className="text-xs text-gray-500 mt-1">{t('auth.phoneFormatHint')}</p>
                 </div>
 
                 <div>
@@ -230,30 +313,41 @@ const Register = () => {
                   <input
                     type="text"
                     className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-green-500 focus:outline-none transition-colors"
-                    placeholder="Start typing city name..."
+                    placeholder={t('auth.locationPlaceholder')}
                     value={formData.location}
                     onChange={handleLocationChange}
-                    onFocus={() => formData.location && setShowSuggestions(true)}
+                    onFocus={() => {
+                      if (formData.location.length > 0) {
+                        const valLower = formData.location.toLowerCase();
+                        const filtered = uniqueDisplayLocations.filter(item =>
+                          item.raw.toLowerCase().includes(valLower) || 
+                          item.translated.toLowerCase().includes(valLower)
+                        );
+                        setFilteredLocations(filtered);
+                        setShowSuggestions(true);
+                      }
+                    }}
                     autoComplete="off"
                   />
                   {showSuggestions && filteredLocations.length > 0 && (
                     <div className="absolute z-10 w-full mt-1 bg-white border-2 border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                      {filteredLocations.map((location, index) => (
+                      {filteredLocations.map((item, index) => (
                         <div
                           key={index}
                           className="px-4 py-3 hover:bg-green-50 cursor-pointer transition border-b last:border-b-0"
                           onMouseDown={(e) => {
                             e.preventDefault();
-                            selectLocation(location);
+                            setFormData({ ...formData, location: item.raw });
+                            setShowSuggestions(false);
                           }}
                         >
-                          <span className="text-gray-800">📍 {t(`dynamic.markets.${location.toLowerCase()}`)}</span>
+                          <span className="text-gray-800">📍 {item.translated}</span>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Select from Ethiopian cities</p>
+                <p className="text-xs text-gray-500 mt-1">{t('auth.locationHint')}</p>
               </div>
 
               <div>
@@ -267,33 +361,50 @@ const Register = () => {
                     setFormData({ ...formData, password: e.target.value });
                     checkPasswordStrength(e.target.value);
                   }}
+                  autoComplete="new-password"
+                  onFocus={(e) => e.target.removeAttribute('readonly')}
+                  readOnly
                   required
                   minLength={8}
                 />
                 <div className="flex items-center justify-between mt-2">
-                  <p className="text-sm text-gray-500">Minimum 8 characters</p>
+                  <p className="text-sm text-gray-500">{t('auth.minPasswordHint')}</p>
                   {passwordStrength && (
                     <span className={`text-xs ${
                       passwordStrength === 'weak' ? 'text-red-600' :
                       passwordStrength === 'medium' ? 'text-yellow-600' :
                       'text-green-600'
                     }`}>
-                      {passwordStrength === 'weak' ? 'Weak' :
-                       passwordStrength === 'medium' ? 'Medium' :
-                       'Strong'}
+                      {passwordStrength === 'weak' ? t('auth.weak') :
+                       passwordStrength === 'medium' ? t('auth.medium') :
+                       t('auth.strong')}
                     </span>
                   )}
                 </div>
               </div>
 
               {formData.role === 'extension_officer' && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <div className="flex items-start gap-2">
-                    <span className="text-xl">ℹ️</span>
-                    <div>
-                      <p className="text-sm text-blue-800 font-medium">Extension Officer Registration</p>
-                      <p className="text-xs text-blue-700 mt-1">Your account will be pending until approved by an administrator.</p>
+                <div className="space-y-4">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div className="flex items-start gap-2">
+                      <span className="text-xl">ℹ️</span>
+                      <div>
+                        <p className="text-sm text-blue-800 font-medium">{t('auth.extensionOfficerNote')}</p>
+                        <p className="text-xs text-blue-700 mt-1">{t('auth.extensionOfficerPending')} {t('auth.uploadCredentialsHint')}</p>
+                      </div>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-700 font-medium mb-2 text-sm">{t('auth.verificationDocumentLabel')}</label>
+                    <input
+                      type="file"
+                      className="w-full px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none transition-colors"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={(e) => setFormData({ ...formData, verification_document: e.target.files[0] })}
+                      required
+                    />
+                    <p className="text-xs text-gray-500 mt-1">{t('auth.verificationDocumentHint')}</p>
                   </div>
                 </div>
               )}

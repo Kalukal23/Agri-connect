@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { authenticateToken, authorizeExtensionOfficer } = require('../middleware/auth');
+const { authenticateToken, authorize } = require('../middleware/auth');
 const { marketValidation, validate } = require('../middleware/validator');
 
 // Get all markets
@@ -16,7 +16,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // Create market (Extension Officer only)
-router.post('/', authenticateToken, authorizeExtensionOfficer, marketValidation, validate, async (req, res) => {
+router.post('/', authenticateToken, authorize(['admin', 'extension_officer']), marketValidation, validate, async (req, res) => {
   try {
     const { name, region } = req.body;
 
@@ -36,7 +36,7 @@ router.post('/', authenticateToken, authorizeExtensionOfficer, marketValidation,
 });
 
 // Update market (Extension Officer only)
-router.patch('/:id', authenticateToken, authorizeExtensionOfficer, marketValidation, validate, async (req, res) => {
+router.patch('/:id', authenticateToken, authorize(['admin', 'extension_officer']), marketValidation, validate, async (req, res) => {
   try {
     const { id } = req.params;
     const { name, region } = req.body;
@@ -58,7 +58,7 @@ router.patch('/:id', authenticateToken, authorizeExtensionOfficer, marketValidat
 });
 
 // Delete market (Extension Officer only)
-router.delete('/:id', authenticateToken, authorizeExtensionOfficer, async (req, res) => {
+router.delete('/:id', authenticateToken, authorize(['admin', 'extension_officer']), async (req, res) => {
   try {
     const { id } = req.params;
     const result = await pool.query('DELETE FROM markets WHERE id = $1 RETURNING id', [id]);

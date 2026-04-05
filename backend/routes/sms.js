@@ -120,10 +120,10 @@ router.post('/test',
   }
 );
 
-// Get SMS logs (Admin only)
+// Get SMS logs (extension officers — primary; admins kept for API/tools)
 router.get('/logs',
   authenticate,
-  authorize(['admin']),
+  authorize(['admin', 'extension_officer']),
   async (req, res) => {
     try {
       const { limit = 100, offset = 0 } = req.query;
@@ -151,10 +151,10 @@ router.get('/logs',
   }
 );
 
-// Get SMS statistics (Admin only)
+// Get SMS statistics
 router.get('/stats',
   authenticate,
-  authorize(['admin']),
+  authorize(['admin', 'extension_officer']),
   async (req, res) => {
     try {
       const statsResult = await pool.query(`

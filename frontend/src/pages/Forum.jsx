@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import FarmerLayout from '../components/FarmerLayout';
+import AdminLayout from '../components/AdminLayout';
+import ExtensionLayout from '../components/ExtensionLayout';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../components/ConfirmDialog';
+import { formatDate } from '../i18n/formatters';
 
 const Forum = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -20,6 +23,7 @@ const Forum = () => {
     title: '',
     content: ''
   });
+  const [file, setFile] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null, type: 'danger' });
 
   useEffect(() => {
@@ -39,11 +43,20 @@ const Forum = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const data = new FormData();
+    data.append('title', formData.title);
+    data.append('content', formData.content);
+    if (file) data.append('media', file);
+
     try {
-      await axios.post('/api/forum/posts', formData);
+      await axios.post('/api/forum/posts', data, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
       setShowForm(false);
       setFormData({ title: '', content: '' });
+      setFile(null);
       fetchPosts();
+      toast.success(t('messages.createSuccess'));
     } catch (error) {
       console.error('Error creating post:', error);
       toast.error(t('messages.failedToCreatePost'));
@@ -60,6 +73,7 @@ const Forum = () => {
       ));
     } catch (error) {
       console.error('Error liking post:', error);
+      toast.error(t('messages.errorOccurred'));
     }
   };
 
@@ -120,24 +134,33 @@ const Forum = () => {
            post.author_name.toLowerCase().includes(searchTerm.toLowerCase());
   });
 
+  // Choose layout based on user role
+  const Layout = user?.role === 'admin' ? AdminLayout : 
+                user?.role === 'extension_officer' ? ExtensionLayout : 
+                FarmerLayout;
+
   if (loading) {
     return (
-      <FarmerLayout>
+      <Layout>
         <div className="flex items-center justify-center h-96">
           <div className="text-xl">{t('common.loading')}</div>
         </div>
-      </FarmerLayout>
+      </Layout>
     );
   }
 
   return (
-    <FarmerLayout>
+    <Layout>
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold">{t('forum.title')}</h1>
           <button
             onClick={() => setShowForm(!showForm)}
-            className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700"
+            className={`${
+              user?.role === 'admin' ? 'bg-purple-600 hover:bg-purple-700' : 
+              user?.role === 'extension_officer' ? 'bg-blue-600 hover:bg-blue-700' : 
+              'bg-green-600 hover:bg-green-700'
+            } text-white px-6 py-2 rounded-lg transition`}
           >
             {showForm ? t('common.cancel') : t('forum.newPost')}
           </button>
@@ -182,9 +205,27 @@ const Forum = () => {
                 />
               </div>
 
+              <div>
+                <label className="block text-sm font-medium mb-2">Media Attachment (Optional)</label>
+                <div className="flex items-center space-x-4">
+                  <input
+                    type="file"
+                    name="media"
+                    accept="image/*,video/*,audio/*"
+                    onChange={(e) => setFile(e.target.files[0])}
+                    className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-600 file:text-white hover:file:bg-green-700 cursor-pointer"
+                  />
+                  {file && (
+                    <span className="text-sm text-green-600 font-medium truncate">
+                      {file.name}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <button
                 type="submit"
-                className="w-full bg-green-600 text-white py-2 rounded-lg hover:bg-green-700"
+                className={`w-full ${user?.role === 'admin' ? 'bg-purple-600 hover:bg-purple-700' : user?.role === 'extension_officer' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-green-600 hover:bg-green-700'} text-white py-2 rounded-lg transition`}
               >
                 {t('common.submit')}
               </button>
@@ -212,21 +253,48 @@ const Forum = () => {
                     <span>{post.author_name}</span>
                     {getRoleBadge(post.author_role)}
                     <span>•</span>
-                    <span>{new Date(post.created_at).toLocaleDateString()}</span>
+                    <span>{formatDate(post.created_at, 'short')}</span>
                   </div>
                   <p className="text-gray-700 mb-4 line-clamp-3">{post.content}</p>
+                  
+                  {/* Media Preview */}
+                  {(post.image_url || post.video_url || post.audio_url) && (
+                    <div className="mt-3 mb-4 rounded-xl overflow-hidden bg-gray-50">
+                      {post.image_url && (
+                        <img 
+                          src={post.image_url} 
+                          alt="Post attachment" 
+                          className="max-h-64 object-cover w-auto mx-auto rounded-xl"
+                        />
+                      )}
+                      {post.video_url && (
+                        <video controls className="w-full max-h-64 object-contain bg-black rounded-xl cursor-default" onClick={e => e.stopPropagation()}>
+                          <source src={post.video_url} />
+                        </video>
+                      )}
+                      {post.audio_url && (
+                        <div className="p-4 bg-gray-100 rounded-xl" onClick={e => e.stopPropagation()}>
+                          <audio controls className="w-full">
+                            <source src={post.audio_url} />
+                          </audio>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="flex items-center gap-4 text-sm text-gray-600">
                 <button
-                  onClick={() => handleLike(post.id)}
-                  className="flex items-center gap-1 hover:text-blue-600 transition"
+                  onClick={() => user?.id !== post.user_id && handleLike(post.id)}
+                  disabled={user?.id === post.user_id}
+                  className={`flex items-center gap-1 transition ${user?.id === post.user_id ? 'cursor-not-allowed' : 'hover:text-blue-600'}`}
+                  title={user?.id === post.user_id ? t('forum.cannotLikeOwnPost') : ''}
                 >
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                  <svg className={`w-5 h-5 ${post.likes_count > 0 ? 'text-blue-600' : 'text-gray-400'}`} fill="currentColor" viewBox="0 0 20 20">
                     <path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v5.43a2 2 0 001.106 1.79l.05.025A4 4 0 008.943 18h5.416a2 2 0 001.962-1.608l1.2-6A2 2 0 0015.56 8H12V4a2 2 0 00-2-2 1 1 0 00-1 1v.667a4 4 0 01-.8 2.4L6.8 7.933a4 4 0 00-.8 2.4z" />
                   </svg>
-                  {post.likes_count}
+                  <span>{post.likes_count}</span>
                 </button>
                 <button
                   onClick={() => navigate(`/forum/${post.id}`)}
@@ -247,7 +315,7 @@ const Forum = () => {
                   </button>
                 )}
                 
-                {(user.id === post.user_id || canModerate) && (
+                {(user?.id === post.user_id || canModerate) && (
                   <button
                     onClick={() => handleDelete(post.id)}
                     className="flex items-center gap-1 hover:text-red-600 ml-auto"
@@ -280,7 +348,7 @@ const Forum = () => {
         message={confirmDialog.message}
         type={confirmDialog.type}
       />
-    </FarmerLayout>
+    </Layout>
   );
 };
 

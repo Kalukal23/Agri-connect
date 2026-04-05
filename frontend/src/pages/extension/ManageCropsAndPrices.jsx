@@ -1,11 +1,18 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import axios from '../../axios.config';
 import ExtensionLayout from '../../components/ExtensionLayout';
 import { useToast } from '../../context/ToastContext';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import AdminLayout from '../../components/AdminLayout';
+import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from 'react-i18next';
+import { formatDate } from '../../i18n/formatters';
 
 const ManageCropsAndPrices = () => {
+  const { t, i18n } = useTranslation();
   const toast = useToast();
+  const { user } = useAuth();
+  const Layout = user?.role === 'admin' ? AdminLayout : ExtensionLayout;
   const [activeTab, setActiveTab] = useState('crops');
   
   // Crops state
@@ -22,6 +29,18 @@ const ManageCropsAndPrices = () => {
   
   const [loading, setLoading] = useState(true);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null, type: 'danger' });
+
+  const translateDynamic = (translationKey, fallback) => (
+    i18n.exists(translationKey) ? t(translationKey) : fallback
+  );
+
+  const translateCropName = (name) => translateDynamic(`dynamic.crops.${String(name).toLowerCase()}`, name);
+  const translateMarketName = (name) => translateDynamic(`dynamic.markets.${String(name).toLowerCase()}`, name);
+  const translateRegionName = (name) => translateDynamic(`dynamic.regions.${String(name).toLowerCase()}`, name);
+  const translateCategoryName = (name) => {
+    if (!name) return '';
+    return translateDynamic(`dynamic.categories.${String(name).toLowerCase()}`, name);
+  };
 
   useEffect(() => {
     fetchAllData();
@@ -52,17 +71,17 @@ const ManageCropsAndPrices = () => {
     try {
       if (editingCrop) {
         await axios.patch(`/api/crops/${editingCrop.id}`, cropFormData);
-        toast.success('Crop updated successfully');
+        toast.success(t('messages.updateSuccess'));
       } else {
         await axios.post('/api/crops', cropFormData);
-        toast.success('Crop created successfully');
+        toast.success(t('messages.createSuccess'));
       }
       fetchAllData();
       setShowCropForm(false);
       setEditingCrop(null);
       setCropFormData({ name: '', category: '' });
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Operation failed');
+      toast.error(error.response?.data?.error || t('messages.operationFailed'));
     }
   };
 
@@ -75,17 +94,17 @@ const ManageCropsAndPrices = () => {
   const handleCropDelete = async (id) => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete Crop',
-      message: 'Are you sure? This will delete all associated prices.',
+      title: t('cropsAndPrices.deleteCrop'),
+      message: t('cropsAndPrices.confirmDeleteCrop'),
       type: 'danger',
       onConfirm: async () => {
         try {
           await axios.delete(`/api/crops/${id}`);
           setCrops(crops.filter(c => c.id !== id));
-          toast.success('Crop deleted successfully');
+          toast.success(t('messages.deleteSuccess'));
           setConfirmDialog({ ...confirmDialog, isOpen: false });
         } catch (error) {
-          toast.error(error.response?.data?.error || 'Failed to delete crop');
+          toast.error(error.response?.data?.error || t('messages.failedToDeleteCrop'));
           setConfirmDialog({ ...confirmDialog, isOpen: false });
         }
       }
@@ -97,39 +116,39 @@ const ManageCropsAndPrices = () => {
     e.preventDefault();
     try {
       await axios.post('/api/prices', priceFormData);
-      toast.success('Price added successfully');
+      toast.success(t('messages.createSuccess'));
       fetchAllData();
       setShowPriceForm(false);
       setPriceFormData({ crop_id: '', market_id: '', price: '' });
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Operation failed');
+      toast.error(error.response?.data?.error || t('messages.operationFailed'));
     }
   };
 
   const handlePriceUpdate = async (id, newPrice) => {
     try {
       await axios.patch(`/api/prices/${id}`, { price: newPrice });
-      toast.success('Price updated successfully');
+      toast.success(t('messages.updateSuccess'));
       fetchAllData();
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to update price');
+      toast.error(error.response?.data?.error || t('messages.failedToUpdatePrice'));
     }
   };
 
   const handlePriceDelete = async (id) => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Delete Price',
-      message: 'Are you sure you want to delete this price record?',
+      title: t('cropsAndPrices.deletePrice'),
+      message: t('cropsAndPrices.confirmDeletePrice'),
       type: 'danger',
       onConfirm: async () => {
         try {
           await axios.delete(`/api/prices/${id}`);
           setPrices(prices.filter(p => p.id !== id));
-          toast.success('Price deleted successfully');
+          toast.success(t('messages.deleteSuccess'));
           setConfirmDialog({ ...confirmDialog, isOpen: false });
         } catch (error) {
-          toast.error(error.response?.data?.error || 'Failed to delete price');
+          toast.error(error.response?.data?.error || t('messages.failedToDeletePrice'));
           setConfirmDialog({ ...confirmDialog, isOpen: false });
         }
       }
@@ -138,21 +157,21 @@ const ManageCropsAndPrices = () => {
 
   if (loading) {
     return (
-      <ExtensionLayout>
+      <Layout>
         <div className="flex items-center justify-center h-96">
-          <div className="text-xl text-gray-600">Loading...</div>
+          <div className="text-xl text-gray-600">{t('common.loading')}</div>
         </div>
-      </ExtensionLayout>
+      </Layout>
     );
   }
 
   return (
-    <ExtensionLayout>
+    <Layout>
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-800">Crops & Prices Management</h1>
-          <p className="text-gray-600 mt-2">Manage crops and their market prices</p>
+          <h1 className="text-3xl font-bold text-gray-800">{t('cropsAndPrices.title')}</h1>
+          <p className="text-gray-600 mt-2">{t('cropsAndPrices.subtitle')}</p>
         </div>
 
         {/* Tabs */}
@@ -170,7 +189,7 @@ const ManageCropsAndPrices = () => {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21h18M3 7v1a3 3 0 003 3h0a3 3 0 003-3V7m0 0V5a2 2 0 012-2h0a2 2 0 012 2v2m0 0v1a3 3 0 003 3h0a3 3 0 003-3V7m0 0V5a2 2 0 012-2h0a2 2 0 012 2v2m-6 0h6m-9 4h0a2 2 0 012 2v7m-2-7h0a2 2 0 00-2 2v7m2-7h2m-2 9h2" />
                 </svg>
-                Crops ({crops.length})
+                {t('cropsAndPrices.crops')} ({crops.length})
               </div>
             </button>
             <button
@@ -185,7 +204,7 @@ const ManageCropsAndPrices = () => {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                Prices ({prices.length})
+                {t('cropsAndPrices.prices')} ({prices.length})
               </div>
             </button>
           </div>
@@ -195,7 +214,7 @@ const ManageCropsAndPrices = () => {
             {activeTab === 'crops' && (
               <div>
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-xl font-semibold text-gray-800">Manage Crops</h2>
+                  <h2 className="text-xl font-semibold text-gray-800">{t('cropsAndPrices.manageCrops')}</h2>
                   <button
                     onClick={() => {
                       setShowCropForm(!showCropForm);
@@ -209,44 +228,54 @@ const ManageCropsAndPrices = () => {
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={showCropForm ? "M6 18L18 6M6 6l12 12" : "M12 4v16m8-8H4"} />
                     </svg>
-                    {showCropForm ? 'Cancel' : 'Add Crop'}
+                    {showCropForm ? t('common.cancel') : t('cropsAndPrices.addCrop')}
                   </button>
                 </div>
 
                 {showCropForm && (
                   <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl p-6 mb-6 border border-green-100">
                     <h3 className="text-lg font-semibold text-gray-800 mb-4">
-                      {editingCrop ? 'Edit Crop' : 'Add New Crop'}
+                      {editingCrop ? t('cropsAndPrices.editCrop') : t('cropsAndPrices.addNewCrop')}
                     </h3>
                     <form onSubmit={handleCropSubmit}>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
-                          <label className="block text-gray-700 font-medium mb-2">Crop Name</label>
+                          <label className="block text-gray-700 font-medium mb-2">{t('cropsAndPrices.cropName')}</label>
                           <input
                             type="text"
                             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
                             value={cropFormData.name}
                             onChange={(e) => setCropFormData({ ...cropFormData, name: e.target.value })}
-                            placeholder="e.g., Wheat, Corn"
+                            placeholder={t('cropsAndPrices.cropNamePlaceholder')}
                             required
                           />
                         </div>
                         <div>
-                          <label className="block text-gray-700 font-medium mb-2">Category</label>
-                          <input
-                            type="text"
+                          <label className="block text-gray-700 font-medium mb-2">{t('cropsAndPrices.category')}</label>
+                          <select
                             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
                             value={cropFormData.category}
                             onChange={(e) => setCropFormData({ ...cropFormData, category: e.target.value })}
-                            placeholder="e.g., Grain, Vegetable"
-                          />
+                            required
+                          >
+                            <option value="Grain">{t('dynamic.categories.grain') || 'Grain'}</option>
+                            <option value="Cereal">{t('dynamic.categories.cereal') || 'Cereal'}</option>
+                            <option value="Vegetable">{t('dynamic.categories.vegetable') || 'Vegetable'}</option>
+                            <option value="Fruit">{t('dynamic.categories.fruit') || 'Fruit'}</option>
+                            <option value="Legume">{t('dynamic.categories.legume') || 'Legume'}</option>
+                            <option value="Pulses">{t('dynamic.categories.pulses') || 'Pulses'}</option>
+                            <option value="Cash Crop">{t('dynamic.categories.cash crop') || 'Cash Crop'}</option>
+                            <option value="Root">{t('dynamic.categories.root') || 'Root'}</option>
+                            <option value="Oilseed">{t('dynamic.categories.oilseed') || 'Oilseed'}</option>
+                            <option value="Spices">{t('dynamic.categories.spices') || 'Spices'}</option>
+                          </select>
                         </div>
                       </div>
                       <button
                         type="submit"
                         className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors font-medium"
                       >
-                        {editingCrop ? 'Update Crop' : 'Create Crop'}
+                        {editingCrop ? t('cropsAndPrices.updateCrop') : t('cropsAndPrices.createCrop')}
                       </button>
                     </form>
                   </div>
@@ -257,23 +286,23 @@ const ManageCropsAndPrices = () => {
                     <table className="w-full">
                       <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">ID</th>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Name</th>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Category</th>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('cropsAndPrices.id')}</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('common.name')}</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('cropsAndPrices.category')}</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('common.actions')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200">
-                        {crops.map((crop) => (
+                        {crops.map((crop, index) => (
                           <tr key={crop.id} className="hover:bg-gray-50 transition-colors">
-                            <td className="py-3 px-4 text-sm text-gray-600">{crop.id}</td>
+                            <td className="py-3 px-4 text-sm text-gray-600">{index + 1}</td>
                             <td className="py-3 px-4">
-                              <span className="font-semibold text-gray-800">{crop.name}</span>
+                              <span className="font-semibold text-gray-800">{translateCropName(crop.name)}</span>
                             </td>
                             <td className="py-3 px-4">
                               {crop.category && (
                                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                  {crop.category}
+                                  {translateCategoryName(crop.category)}
                                 </span>
                               )}
                             </td>
@@ -283,13 +312,13 @@ const ManageCropsAndPrices = () => {
                                   onClick={() => handleCropEdit(crop)}
                                   className="text-blue-600 hover:text-blue-800 font-medium text-sm transition-colors"
                                 >
-                                  Edit
+                                  {t('common.edit')}
                                 </button>
                                 <button
                                   onClick={() => handleCropDelete(crop.id)}
                                   className="text-red-600 hover:text-red-800 font-medium text-sm transition-colors"
                                 >
-                                  Delete
+                                  {t('common.delete')}
                                 </button>
                               </div>
                             </td>
@@ -306,7 +335,7 @@ const ManageCropsAndPrices = () => {
             {activeTab === 'prices' && (
               <div>
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-xl font-semibold text-gray-800">Manage Prices</h2>
+                  <h2 className="text-xl font-semibold text-gray-800">{t('cropsAndPrices.managePrices')}</h2>
                   <button
                     onClick={() => {
                       setShowPriceForm(!showPriceForm);
@@ -319,45 +348,49 @@ const ManageCropsAndPrices = () => {
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={showPriceForm ? "M6 18L18 6M6 6l12 12" : "M12 4v16m8-8H4"} />
                     </svg>
-                    {showPriceForm ? 'Cancel' : 'Add Price'}
+                    {showPriceForm ? t('common.cancel') : t('cropsAndPrices.addPrice')}
                   </button>
                 </div>
 
                 {showPriceForm && (
                   <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-6 mb-6 border border-blue-100">
-                    <h3 className="text-lg font-semibold text-gray-800 mb-4">Add New Price</h3>
+                    <h3 className="text-lg font-semibold text-gray-800 mb-4">{t('cropsAndPrices.addNewPrice')}</h3>
                     <form onSubmit={handlePriceSubmit}>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                         <div>
-                          <label className="block text-gray-700 font-medium mb-2">Crop</label>
+                          <label className="block text-gray-700 font-medium mb-2">{t('cropsAndPrices.crop')}</label>
                           <select
                             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                             value={priceFormData.crop_id}
                             onChange={(e) => setPriceFormData({ ...priceFormData, crop_id: e.target.value })}
                             required
                           >
-                            <option value="">Select Crop</option>
+                            <option value="">{t('cropsAndPrices.selectCrop') || 'Select Crop'}</option>
                             {crops.map(crop => (
-                              <option key={crop.id} value={crop.id}>{crop.name}</option>
+                              <option key={crop.id} value={crop.id}>{translateCropName(crop.name)}</option>
                             ))}
                           </select>
                         </div>
                         <div>
-                          <label className="block text-gray-700 font-medium mb-2">Market</label>
+                          <label className="block text-gray-700 font-medium mb-2">{t('cropsAndPrices.market')}</label>
                           <select
                             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                             value={priceFormData.market_id}
                             onChange={(e) => setPriceFormData({ ...priceFormData, market_id: e.target.value })}
                             required
                           >
-                            <option value="">Select Market</option>
+                            <option value="">{t('cropsAndPrices.selectMarket') || 'Select Market'}</option>
                             {markets.map(market => (
-                              <option key={market.id} value={market.id}>{market.name} - {market.region}</option>
+                              <option key={market.id} value={market.id}>
+                                {translateMarketName(market.name)} - {translateRegionName(market.region)}
+                              </option>
                             ))}
                           </select>
                         </div>
                         <div>
-                          <label className="block text-gray-700 font-medium mb-2">Price (ETB)</label>
+                          <label className="block text-gray-700 font-medium mb-2">
+                            {t('cropsAndPrices.pricePerKg')}
+                          </label>
                           <input
                             type="number"
                             step="0.01"
@@ -365,7 +398,7 @@ const ManageCropsAndPrices = () => {
                             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                             value={priceFormData.price}
                             onChange={(e) => setPriceFormData({ ...priceFormData, price: e.target.value })}
-                            placeholder="0.00"
+                            placeholder={t('cropsAndPrices.pricePlaceholder')}
                             required
                           />
                         </div>
@@ -374,7 +407,7 @@ const ManageCropsAndPrices = () => {
                         type="submit"
                         className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium"
                       >
-                        Create Price
+                        {t('cropsAndPrices.createPrice')}
                       </button>
                     </form>
                   </div>
@@ -385,44 +418,49 @@ const ManageCropsAndPrices = () => {
                     <table className="w-full">
                       <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Crop</th>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Market</th>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Region</th>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Price (ETB)</th>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Last Updated</th>
-                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('cropsAndPrices.crop')}</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('cropsAndPrices.market')}</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('cropsAndPrices.region')}</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            {t('cropsAndPrices.pricePerKg')}
+                          </th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('cropsAndPrices.lastUpdated')}</th>
+                          <th className="text-left py-3 px-4 text-xs font-semibold text-gray-600 uppercase tracking-wider">{t('cropsAndPrices.actions')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200">
                         {prices.map((price) => (
                           <tr key={price.id} className="hover:bg-gray-50 transition-colors">
                             <td className="py-3 px-4">
-                              <span className="font-semibold text-gray-800">{price.crop_name}</span>
+                              <span className="font-semibold text-gray-800">{translateCropName(price.crop_name)}</span>
                             </td>
-                            <td className="py-3 px-4 text-sm text-gray-600">{price.market_name}</td>
-                            <td className="py-3 px-4 text-sm text-gray-600">{price.market_region}</td>
+                            <td className="py-3 px-4 text-sm text-gray-600">{translateMarketName(price.market_name)}</td>
+                            <td className="py-3 px-4 text-sm text-gray-600">{translateRegionName(price.market_region)}</td>
                             <td className="py-3 px-4">
-                              <input
-                                type="number"
-                                step="0.01"
-                                className="w-28 px-3 py-1.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
-                                defaultValue={price.price}
-                                onBlur={(e) => {
-                                  if (e.target.value !== price.price.toString()) {
-                                    handlePriceUpdate(price.id, e.target.value);
-                                  }
-                                }}
-                              />
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  className="w-28 px-3 py-1.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                                  defaultValue={price.price}
+                                  onBlur={(e) => {
+                                    if (e.target.value !== price.price.toString()) {
+                                      handlePriceUpdate(price.id, e.target.value);
+                                    }
+                                  }}
+                                />
+                                <span className="text-xs text-gray-500 whitespace-nowrap">{t('cropsAndPrices.etbPerKg')}</span>
+                              </div>
                             </td>
                             <td className="py-3 px-4 text-sm text-gray-600">
-                              {new Date(price.date_updated).toLocaleDateString()}
+                              {formatDate(price.date_updated, 'short')}
                             </td>
                             <td className="py-3 px-4">
                               <button
                                 onClick={() => handlePriceDelete(price.id)}
                                 className="text-red-600 hover:text-red-800 font-medium text-sm transition-colors"
                               >
-                                Delete
+                                {t('common.delete')}
                               </button>
                             </td>
                           </tr>
@@ -445,7 +483,7 @@ const ManageCropsAndPrices = () => {
         message={confirmDialog.message}
         type={confirmDialog.type}
       />
-    </ExtensionLayout>
+    </Layout>
   );
 };
 

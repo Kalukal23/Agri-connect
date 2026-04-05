@@ -2,13 +2,16 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useTranslation } from 'react-i18next';
+import { formatDate } from '../i18n/formatters';
 import AdminLayout from '../components/AdminLayout';
 import ExtensionLayout from '../components/ExtensionLayout';
 import FarmerLayout from '../components/FarmerLayout';
 import axios from '../axios.config';
 
+import { getImageUrl } from '../utils/mediaUtils';
+
 const Profile = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, updateUser } = useAuth();
   const toast = useToast();
   const [formData, setFormData] = useState({
@@ -30,7 +33,7 @@ const Profile = () => {
         location: user.location || ''
       });
       if (user.profile_photo) {
-        setPhotoPreview(`/api/uploads/profiles/${user.profile_photo}`);
+        setPhotoPreview(getImageUrl(user.profile_photo, 'profiles'));
       }
     }
   }, [user]);
@@ -181,7 +184,7 @@ const Profile = () => {
             <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
               <p className="text-sm text-gray-700"><span className="font-semibold">{t('profile.accountType')}</span> {user.role === 'farmer' ? '🌾 ' + t('dynamic.roles.farmer') : user.role === 'extension_officer' ? '👨‍🌾 ' + t('dynamic.roles.extension_officer') : '⚡ ' + t('dynamic.roles.admin')}</p>
               {user.created_at && (
-                <p className="text-sm text-gray-700 mt-1"><span className="font-semibold">{t('profile.memberSince')}</span> {new Date(user.created_at).toLocaleDateString()}</p>
+                <p className="text-sm text-gray-700 mt-1"><span className="font-semibold">{t('profile.memberSince')}</span> {formatDate(user.created_at)}</p>
               )}
             </div>
 

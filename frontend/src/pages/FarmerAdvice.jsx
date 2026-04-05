@@ -7,9 +7,10 @@ import RatingDisplay from '../components/RatingDisplay';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useTranslation } from 'react-i18next';
+import { formatDate, translateDynamic } from '../i18n/formatters';
 
 const FarmerAdvice = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const toast = useToast();
   const [articles, setArticles] = useState([]);
@@ -186,7 +187,7 @@ const FarmerAdvice = () => {
           <div className="relative">
             <video controls className="max-w-md w-full rounded-lg border border-gray-200 shadow-sm">
               <source src={mediaUrl} />
-              Your browser does not support the video tag.
+              {t('advice.videoNotSupported')}
             </video>
           </div>
           <button
@@ -206,7 +207,7 @@ const FarmerAdvice = () => {
           <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
             <audio controls className="w-full max-w-md">
               <source src={mediaUrl} type="audio/mpeg" />
-              Your browser does not support the audio tag.
+              {t('advice.audioNotSupported')}
             </audio>
           </div>
           <button
@@ -234,6 +235,11 @@ const FarmerAdvice = () => {
   });
 
   const categories = [...new Set(articles.map(a => a.category).filter(Boolean))];
+
+  const getCategoryLabel = (category) => {
+    if (!category) return '';
+    return translateDynamic(`dynamic.categories.${category.toLowerCase()}`, category);
+  };
 
   if (loading) {
     return (
@@ -300,9 +306,13 @@ const FarmerAdvice = () => {
                   onChange={(e) => setSelectedCategory(e.target.value)}
                 >
                   <option value="all">{t('advice.allCategories')}</option>
-                  {categories.map(category => (
-                    <option key={category} value={category}>{category}</option>
-                  ))}
+                  {categories
+                    .filter((category) => i18n.language !== 'am' || getCategoryLabel(category))
+                    .map((category) => (
+                      <option key={category} value={category}>
+                        {getCategoryLabel(category) || category}
+                      </option>
+                    ))}
                 </select>
               </div>
             </div>
@@ -321,9 +331,11 @@ const FarmerAdvice = () => {
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
                       {article.category && (
-                        <span className="inline-block bg-green-100 text-green-700 text-xs font-medium px-2.5 py-0.5 rounded mb-3">
-                          {article.category}
-                        </span>
+                        getCategoryLabel(article.category) && (
+                          <span className="inline-block bg-green-100 text-green-700 text-xs font-medium px-2.5 py-0.5 rounded mb-3">
+                            {getCategoryLabel(article.category)}
+                          </span>
+                        )
                       )}
                       <h2 className="text-xl font-bold text-gray-900 leading-tight mb-2">{article.title}</h2>
                     </div>
@@ -345,7 +357,7 @@ const FarmerAdvice = () => {
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-medium text-gray-900">{article.author_name}</p>
-                        <p className="text-xs text-gray-500">{new Date(article.created_at).toLocaleDateString()}</p>
+                        <p className="text-xs text-gray-500">{formatDate(article.created_at)}</p>
                       </div>
                     </div>
                   </div>

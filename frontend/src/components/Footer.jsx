@@ -1,8 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../context/AuthContext';
+import { landingFeaturePath } from '../utils/landingRoutes';
 
 const Footer = () => {
   const { t } = useTranslation();
+  const { isAuthenticated, user } = useAuth();
+  const role = user?.role;
+  const fp = (key) => landingFeaturePath(key, role, isAuthenticated);
   return (
     <footer className="bg-gray-900 text-white">
       <div className="max-w-6xl mx-auto px-5 py-12">
@@ -10,24 +15,15 @@ const Footer = () => {
           
           {/* Company Info */}
           <div className="space-y-4">
-            <div className="flex items-center space-x-2">
-              <span className="text-2xl">🌾</span>
-              <h3 className="text-xl font-bold">{t('home.title')}</h3>
-            </div>
+            <Link to="/" className="flex items-center space-x-2 group">
+              <span className="text-2xl transform group-hover:scale-110 transition-transform">🌾</span>
+              <h3 className="text-xl font-bold group-hover:text-green-400 transition-colors">{t('home.title')}</h3>
+            </Link>
             <p className="text-gray-300 text-sm leading-relaxed">
               {t('home.subtitle')}
             </p>
             <div className="flex space-x-4">
-              <a href="#" className="text-gray-400 hover:text-white transition-colors">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-1.29 2.213-.669 5.108 1.523 6.574-.806-.026-1.566-.247-2.229-.616-.054 2.281 1.581 4.415 3.949 4.89-.693.188-1.452.232-2.224.084.626 1.956 2.444 3.379 4.6 3.419-2.07 1.623-4.678 2.348-7.29 2.04 2.179 1.397 4.768 2.212 7.548 2.212 9.142 0 14.307-7.721 13.995-14.646.962-.695 1.797-1.562 2.457-2.549z"/>
-                </svg>
-              </a>
-              <a href="#" className="text-gray-400 hover:text-white transition-colors">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.174-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.688 0 1.029-.653 2.567-.992 3.992-.285 1.193.6 2.165 1.775 2.165 2.128 0 3.768-2.245 3.768-5.487 0-2.861-2.063-4.869-5.008-4.869-3.41 0-5.409 2.562-5.409 5.199 0 1.033.394 2.143.889 2.741.099.12.112.225.085.345-.09.375-.293 1.199-.334 1.363-.053.225-.172.271-.402.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.357-.629-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24.009 12.017 24.009c6.624 0 11.99-5.367 11.99-11.988C24.007 5.367 18.641.001.012.001z"/>
-                </svg>
-              </a>
+              {/* Optional: Add active social links here in the future */}
             </div>
           </div>
 
@@ -36,22 +32,32 @@ const Footer = () => {
             <h4 className="text-lg font-semibold">{t('footer.about')}</h4>
             <ul className="space-y-2 text-sm">
               <li><Link to="/" className="text-gray-300 hover:text-white transition-colors">{t('nav.home')}</Link></li>
-              <li><Link to="/register" className="text-gray-300 hover:text-white transition-colors">{t('nav.getStarted')}</Link></li>
-              <li><Link to="/login" className="text-gray-300 hover:text-white transition-colors">{t('nav.login')}</Link></li>
+              {!isAuthenticated && (
+                <>
+                  <li><Link to="/register" className="text-gray-300 hover:text-white transition-colors">{t('nav.getStarted')}</Link></li>
+                  <li><Link to="/login" className="text-gray-300 hover:text-white transition-colors">{t('nav.login')}</Link></li>
+                </>
+              )}
               <li><Link to="/contact" className="text-gray-300 hover:text-white transition-colors">{t('footer.contact')}</Link></li>
-              <li><a href="#about" className="text-gray-300 hover:text-white transition-colors">{t('footer.about')}</a></li>
+              <li>
+                <Link
+                  to={{ pathname: '/', hash: 'about' }}
+                  className="text-gray-300 hover:text-white transition-colors"
+                >
+                  {t('footer.about')}
+                </Link>
+              </li>
             </ul>
           </div>
 
-          {/* Services */}
           <div className="space-y-4">
-            <h4 className="text-lg font-semibold">{t('common.settings')}</h4>
+            <h4 className="text-lg font-semibold">{t('footer.services')}</h4>
             <ul className="space-y-2 text-sm">
-              <li><span className="text-gray-300">{t('nav.marketPrices')}</span></li>
-              <li><span className="text-gray-300">{t('nav.weather')}</span></li>
-              <li><span className="text-gray-300">{t('nav.advice')}</span></li>
-              <li><span className="text-gray-300">{t('nav.forum')}</span></li>
-              <li><span className="text-gray-300">{t('home.features.sms')}</span></li>
+              <li><Link to={fp('marketPrices')} className="text-gray-300 hover:text-white transition-colors">{t('nav.marketPrices')}</Link></li>
+              <li><Link to={fp('weather')} className="text-gray-300 hover:text-white transition-colors">{t('nav.weather')}</Link></li>
+              <li><Link to={fp('advice')} className="text-gray-300 hover:text-white transition-colors">{t('nav.advice')}</Link></li>
+              <li><Link to={fp('forum')} className="text-gray-300 hover:text-white transition-colors">{t('nav.forum')}</Link></li>
+              <li><Link to={fp('sms')} className="text-gray-300 hover:text-white transition-colors">{t('home.features.sms')}</Link></li>
             </ul>
           </div>
 
@@ -96,9 +102,9 @@ const Footer = () => {
             </div>
             <div className="flex space-x-6 text-sm">
               <Link to="/contact" className="text-gray-400 hover:text-white transition-colors">{t('footer.contact')}</Link>
-              <a href="#" className="text-gray-400 hover:text-white transition-colors">{t('footer.privacy')}</a>
-              <a href="#" className="text-gray-400 hover:text-white transition-colors">{t('footer.terms')}</a>
-              <a href="#" className="text-gray-400 hover:text-white transition-colors">{t('footer.support')}</a>
+              <Link to="/contact" className="text-gray-400 hover:text-white transition-colors">{t('footer.privacy')}</Link>
+              <Link to="/contact" className="text-gray-400 hover:text-white transition-colors">{t('footer.terms')}</Link>
+              <Link to="/contact" className="text-gray-400 hover:text-white transition-colors">{t('footer.support')}</Link>
             </div>
           </div>
         </div>

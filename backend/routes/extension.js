@@ -5,34 +5,17 @@ const { authenticateToken, authorizeExtensionOfficer } = require('../middleware/
 const { body, validationResult } = require('express-validator');
 const notificationService = require('../services/notificationService');
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
+const { createStorage } = require('../config/cloudinary');
 
-// Configure multer for media uploads
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const uploadDir = 'uploads/media';
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, 'media-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
+// Configure Cloudinary storage for media uploads
+const storage = createStorage('media', ['jpg', 'jpeg', 'png', 'gif', 'mp4', 'avi', 'mov', 'mp3', 'wav', 'ogg']);
 
 const fileFilter = (req, file, cb) => {
-  const allowedExtensions = /jpeg|jpg|png|gif|mp4|avi|mov|mp3|wav|ogg/;
-  const extname = allowedExtensions.test(path.extname(file.originalname).toLowerCase());
-  
-  // More permissive mimetype check
   const isImage = file.mimetype.startsWith('image/');
   const isVideo = file.mimetype.startsWith('video/');
   const isAudio = file.mimetype.startsWith('audio/');
   
-  if (extname && (isImage || isVideo || isAudio)) {
+  if (isImage || isVideo || isAudio) {
     cb(null, true);
   } else {
     cb(new Error('Only images, videos, and audio files are allowed'), false);
@@ -65,7 +48,7 @@ router.get('/dashboard', authenticateToken, authorizeExtensionOfficer, async (re
   }
 });
 
-// Get all advice articles
+// Get all advice articles (public feed)
 router.get('/advice', authenticateToken, async (req, res) => {
   try {
     const result = await pool.query(`
@@ -78,6 +61,23 @@ router.get('/advice', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Get advice error:', error);
     res.status(500).json({ error: 'Failed to retrieve advice articles' });
+  }
+});
+
+// Get current officer's advice articles
+router.get('/my-advice', authenticateToken, authorizeExtensionOfficer, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT a.*, u.name as author_name, u.profile_photo as author_photo
+      FROM advice_articles a
+      JOIN users u ON a.extension_officer_id = u.id
+      WHERE a.extension_officer_id = $1
+      ORDER BY a.created_at DESC
+    `, [req.user.id]);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Get my advice error:', error);
+    res.status(500).json({ error: 'Failed to retrieve your advice articles' });
   }
 });
 
@@ -115,7 +115,7 @@ router.post('/advice',
       let media_url = null;
 
       if (req.file) {
-        media_url = `/api/uploads/media/${req.file.filename}`;
+        media_url = req.file.path; // Cloudinary Hosted URL
         
         // Determine media type from mimetype
         if (req.file.mimetype.startsWith('image/')) {
@@ -138,13 +138,6 @@ router.post('/advice',
       res.status(201).json(result.rows[0]);
     } catch (error) {
       console.error('Create advice error:', error);
-      // Clean up uploaded file if database insert fails
-      if (req.file) {
-        const filePath = path.join(__dirname, '..', 'uploads', 'media', req.file.filename);
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
-        }
-      }
       res.status(500).json({ error: 'Failed to create advice article' });
     }
   }
@@ -187,27 +180,14 @@ router.patch('/advice/:id',
 
       // Handle media removal
       if (removeMedia === 'true') {
-        if (media_url) {
-          const oldFilePath = path.join(__dirname, '..', media_url.replace('/api/uploads/', 'uploads/'));
-          if (fs.existsSync(oldFilePath)) {
-            fs.unlinkSync(oldFilePath);
-          }
-        }
+        // Ideally issue deletion to Cloudinary, skipping for now
         media_type = 'none';
         media_url = null;
       }
 
       // Handle new media upload
       if (req.file) {
-        // Delete old media file if exists
-        if (media_url) {
-          const oldFilePath = path.join(__dirname, '..', media_url.replace('/api/uploads/', 'uploads/'));
-          if (fs.existsSync(oldFilePath)) {
-            fs.unlinkSync(oldFilePath);
-          }
-        }
-
-        media_url = `/api/uploads/media/${req.file.filename}`;
+        media_url = req.file.path; // Cloudinary Hosted URL
         
         if (req.file.mimetype.startsWith('image/')) {
           media_type = 'image';
@@ -229,13 +209,6 @@ router.patch('/advice/:id',
       res.json(result.rows[0]);
     } catch (error) {
       console.error('Update advice error:', error);
-      // Clean up uploaded file if update fails
-      if (req.file) {
-        const filePath = path.join(__dirname, '..', 'uploads', 'media', req.file.filename);
-        if (fs.existsSync(filePath)) {
-          fs.unlinkSync(filePath);
-        }
-      }
       res.status(500).json({ error: 'Failed to update advice article' });
     }
   }
@@ -256,13 +229,7 @@ router.delete('/advice/:id', authenticateToken, authorizeExtensionOfficer, async
       return res.status(404).json({ error: 'Article not found or unauthorized' });
     }
 
-    // Delete media file if exists
-    if (article.rows[0].media_url) {
-      const filePath = path.join(__dirname, '..', article.rows[0].media_url.replace('/api/uploads/', 'uploads/'));
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-    }
+    // Delete media file if exists (ideally from Cloudinary, skipping for now)
 
     // Delete article from database
     await pool.query(
@@ -281,7 +248,7 @@ router.delete('/advice/:id', authenticateToken, authorizeExtensionOfficer, async
 router.get('/questions', authenticateToken, authorizeExtensionOfficer, async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT q.*, u.name as farmer_name, u.location as farmer_location,
+      SELECT q.*, u.name as farmer_name, u.location as farmer_location, u.phone as farmer_phone,
              (SELECT COUNT(*) FROM answers WHERE question_id = q.id) as answer_count
       FROM farmer_questions q
       JOIN users u ON q.farmer_id = u.id
@@ -299,7 +266,7 @@ router.get('/questions/:id/answers', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
     const result = await pool.query(`
-      SELECT a.*, u.name as officer_name
+      SELECT a.*, u.name as officer_name, u.phone as officer_phone
       FROM answers a
       JOIN users u ON a.extension_officer_id = u.id
       WHERE a.question_id = $1
@@ -327,6 +294,12 @@ router.post('/answers',
     try {
       const { question_id, answer } = req.body;
 
+      const questionCheck = await pool.query('SELECT farmer_id FROM farmer_questions WHERE id = $1', [question_id]);
+      if (questionCheck.rows.length === 0) {
+        return res.status(404).json({ error: 'Question not found' });
+      }
+      const farmerId = questionCheck.rows[0].farmer_id;
+
       // Insert answer
       const result = await pool.query(
         'INSERT INTO answers (question_id, extension_officer_id, answer) VALUES ($1, $2, $3) RETURNING *',
@@ -338,6 +311,9 @@ router.post('/answers',
         'UPDATE farmer_questions SET status = $1 WHERE id = $2',
         ['answered', question_id]
       );
+
+      // Trigger notification for the specific farmer
+      await notificationService.notifyQuestionAnswered(farmerId, question_id);
 
       res.status(201).json(result.rows[0]);
     } catch (error) {

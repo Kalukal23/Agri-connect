@@ -3,6 +3,25 @@ const router = express.Router();
 const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { body, validationResult } = require('express-validator');
+const multer = require('multer');
+const { createStorage } = require('../config/cloudinary');
+
+// Configure Cloudinary storage for forum media uploads
+const storage = createStorage('forum', ['jpg', 'jpeg', 'png', 'gif', 'mp4', 'avi', 'mov', 'mp3', 'wav', 'ogg']);
+
+const upload = multer({
+  storage: storage,
+  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB limit
+  fileFilter: (req, file, cb) => {
+    if (file) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file'), false);
+    }
+  }
+});
+
+const forumUpload = upload.single('media');
 
 // Get all forum posts
 router.get('/posts', authenticate, async (req, res) => {
@@ -73,10 +92,17 @@ router.get('/posts/:id', authenticate, async (req, res) => {
 // Create forum post
 router.post('/posts',
   authenticate,
+  (req, res, next) => {
+    forumUpload(req, res, (err) => {
+      if (err) return res.status(400).json({ error: err.message });
+      next();
+    });
+  },
   [
     body('title').trim().notEmpty().withMessage('Title is required'),
     body('content').trim().notEmpty().withMessage('Content is required')
   ],
+  authorize(['farmer', 'extension_officer', 'admin']),
   async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -87,11 +113,25 @@ router.post('/posts',
       const { title, content } = req.body;
       const userId = req.user.id;
 
+      let imageUrl = null;
+      let videoUrl = null;
+      let audioUrl = null;
+
+      if (req.file) {
+        if (req.file.mimetype.startsWith('image/')) {
+          imageUrl = req.file.path;
+        } else if (req.file.mimetype.startsWith('video/')) {
+          videoUrl = req.file.path;
+        } else if (req.file.mimetype.startsWith('audio/')) {
+          audioUrl = req.file.path;
+        }
+      }
+
       const result = await pool.query(
-        `INSERT INTO forum_posts (user_id, title, content)
-         VALUES ($1, $2, $3)
+        `INSERT INTO forum_posts (user_id, title, content, image_url, video_url, audio_url)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-        [userId, title, content]
+        [userId, title, content, imageUrl, videoUrl, audioUrl]
       );
 
       const postWithAuthor = await pool.query(`
@@ -175,6 +215,17 @@ router.post('/posts/:id/like', authenticate, async (req, res) => {
 
     const { id } = req.params;
     const userId = req.user.id;
+    const userRole = req.user.role;
+
+    // Check if user is trying to like their own post
+    const postCheck = await client.query('SELECT user_id FROM forum_posts WHERE id = $1', [id]);
+    if (postCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Post not found' });
+    }
+    
+    if (postCheck.rows[0].user_id === userId) {
+      return res.status(403).json({ error: 'You cannot like your own post' });
+    }
 
     const existingLike = await client.query(
       'SELECT * FROM forum_post_likes WHERE post_id = $1 AND user_id = $2',

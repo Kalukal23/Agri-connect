@@ -3,17 +3,20 @@ import { useAuth } from '../context/AuthContext';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Navbar from './Navbar';
+import { getImageUrl } from '../utils/mediaUtils';
+import { useNotifications } from '../context/NotificationContext';
 
 const ExtensionLayout = ({ children }) => {
   const { user } = useAuth();
   const { t } = useTranslation();
   const location = useLocation();
+  const { unreadByType } = useNotifications();
   const [profilePhotoUrl, setProfilePhotoUrl] = useState(null);
 
   // Update profile photo URL whenever user changes
   useEffect(() => {
     if (user?.profile_photo) {
-      setProfilePhotoUrl(`/api/uploads/profiles/${user.profile_photo}?t=${Date.now()}`);
+      setProfilePhotoUrl(getImageUrl(user.profile_photo, 'profiles'));
     } else {
       setProfilePhotoUrl(null);
     }
@@ -39,6 +42,24 @@ const ExtensionLayout = ({ children }) => {
       )
     },
     {
+      path: '/extension/weather-alerts',
+      label: t('admin.weatherAlerts'),
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+      )
+    },
+    {
+      path: '/extension/sms',
+      label: t('admin.smsLogs'),
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+        </svg>
+      )
+    },
+    {
       path: '/extension/advice',
       label: t('extension.manageAdvice'),
       icon: (
@@ -50,6 +71,7 @@ const ExtensionLayout = ({ children }) => {
     {
       path: '/extension/questions',
       label: t('extension.manageQuestions'),
+      badge: unreadByType['new_question'] || 0,
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -107,16 +129,23 @@ const ExtensionLayout = ({ children }) => {
                   <Link
                     key={item.path}
                     to={item.path}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                    className={`flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 ${
                       isActive
                         ? 'bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-md font-medium'
                         : 'text-gray-700 hover:bg-white hover:shadow-sm'
                     }`}
                   >
-                    <div className={`${isActive ? 'text-white' : 'text-gray-500'}`}>
-                      {item.icon}
+                    <div className="flex items-center gap-3">
+                      <div className={`${isActive ? 'text-white' : 'text-gray-500'}`}>
+                        {item.icon}
+                      </div>
+                      <span className="text-sm">{item.label}</span>
                     </div>
-                    <span className="text-sm">{item.label}</span>
+                    {item.badge > 0 && (
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-white text-blue-600' : 'bg-red-500 text-white'}`}>
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    )}
                   </Link>
                 );
               })}

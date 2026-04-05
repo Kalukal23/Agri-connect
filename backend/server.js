@@ -12,7 +12,7 @@ app.use(compression());
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
-// Serve uploaded files
+// Serve uploaded files (kept for legacy local uploads before Cloudinary migration)
 app.use('/api/uploads', express.static('uploads'));
 
 // Serve static files from the React app
@@ -21,7 +21,6 @@ app.use(express.static(path.join(__dirname, '../frontend/dist')));
 // Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
-app.use('/api/users', require('./routes/profile'));
 app.use('/api/crops', require('./routes/crops'));
 app.use('/api/markets', require('./routes/markets'));
 app.use('/api/prices', require('./routes/prices'));

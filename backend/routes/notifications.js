@@ -30,9 +30,21 @@ router.get('/', authenticate, async (req, res) => {
       [userId]
     );
 
+    // Get unread counts by type
+    const countsByTypeResult = await pool.query(
+      'SELECT type, COUNT(*) FROM notifications WHERE user_id = $1 AND is_read = FALSE GROUP BY type',
+      [userId]
+    );
+
+    const unreadByType = {};
+    countsByTypeResult.rows.forEach(row => {
+      unreadByType[row.type] = parseInt(row.count);
+    });
+
     res.json({
       notifications: result.rows,
-      unread_count: parseInt(countResult.rows[0].count)
+      unread_count: parseInt(countResult.rows[0].count),
+      unread_by_type: unreadByType
     });
   } catch (error) {
     console.error('Error fetching notifications:', error);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import axios from '../axios.config';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useTranslation } from 'react-i18next';
@@ -48,26 +49,16 @@ const Login = () => {
     setForgotPasswordLoading(true);
 
     try {
-      const response = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email: forgotPasswordEmail }),
+      const { data } = await axios.post('/api/auth/forgot-password', {
+        email: forgotPasswordEmail
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        toast.success('Password reset link sent! Check your email.');
-        setShowForgotPassword(false);
-        setForgotPasswordEmail('');
-      } else {
-        toast.error(data.error || 'Failed to send reset email');
-      }
+      toast.success(data?.message || 'Password reset link sent! Check your email.');
+      setShowForgotPassword(false);
+      setForgotPasswordEmail('');
     } catch (error) {
       console.error('Forgot password error:', error);
-      toast.error('Failed to send reset email');
+      const msg = error.response?.data?.error || 'Failed to send reset email';
+      toast.error(msg);
     } finally {
       setForgotPasswordLoading(false);
     }
@@ -103,9 +94,12 @@ const Login = () => {
                 <input
                   type="email"
                   className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-green-500 focus:outline-none transition-colors"
-                  placeholder="your@email.com"
+                  placeholder={t('auth.email')}
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  autoComplete="off"
+                  onFocus={(e) => e.target.removeAttribute('readonly')}
+                  readOnly
                   required
                 />
               </div>
@@ -115,9 +109,12 @@ const Login = () => {
                 <input
                   type="password"
                   className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-green-500 focus:outline-none transition-colors"
-                  placeholder="••••••••"
+                  placeholder={t('auth.password')}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  autoComplete="new-password"
+                  onFocus={(e) => e.target.removeAttribute('readonly')}
+                  readOnly
                   required
                 />
               </div>

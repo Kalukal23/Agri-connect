@@ -110,7 +110,9 @@ const MarketPrices = () => {
                   <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm">{t('marketPrices.crop')}</th>
                   <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm">{t('marketPrices.market')}</th>
                   <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm hidden md:table-cell">{t('marketPrices.region')}</th>
-                  <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm">{t('marketPrices.price')}</th>
+                  <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm">
+                    {t('marketPrices.price')} ({t('marketPrices.perKg')})
+                  </th>
                   <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm hidden sm:table-cell">{t('marketPrices.change')}</th>
                   <th className="text-left py-3 px-2 sm:px-4 text-xs sm:text-sm hidden lg:table-cell">{t('marketPrices.updated')}</th>
                 </tr>

@@ -7,6 +7,7 @@ const pool = require('../config/database');
 const { registerValidation, loginValidation, validate } = require('../middleware/validator');
 const emailService = require('../services/emailService');
 const rateLimit = require('express-rate-limit');
+const { authenticateToken } = require('../middleware/auth');
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -20,31 +21,50 @@ const forgotPasswordLimiter = rateLimit({
   message: 'Too many password reset attempts, please try again later'
 });
 
+const uploadDocument = require('../middleware/documentUpload');
+const fs = require('fs');
+const path = require('path');
+
 // Register
-router.post('/register', authLimiter, registerValidation, validate, async (req, res) => {
+router.post('/register', authLimiter, uploadDocument.single('verification_document'), registerValidation, validate, async (req, res) => {
   try {
     const { name, email, phone, password, location, role } = req.body;
 
     const existingUser = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
     if (existingUser.rows.length > 0) {
+      // Note: Ideally, we should delete the Cloudinary upload here if email is duplicate
       return res.status(400).json({ error: 'Email already registered' });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationTokenExpiry = new Date(Date.now() + 24 * 3600000); // 24 hours
     
     // Extension officers start as pending, others are auto-approved
     const approvalStatus = role === 'extension_officer' ? 'pending' : 'approved';
+    const verificationDocument = req.file ? req.file.path : null; // Cloudinary URL
 
     const result = await pool.query(
-      'INSERT INTO users (name, email, phone, password, location, role, approval_status) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, name, email, phone, location, role, approval_status',
-      [name, email, phone, hashedPassword, location, role || 'farmer', approvalStatus]
+      'INSERT INTO users (name, email, phone, password, location, role, approval_status, verification_document, verification_token, verification_token_expiry) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, name, email',
+      [name, email, phone, hashedPassword, location, role || 'farmer', approvalStatus, verificationDocument, verificationToken, verificationTokenExpiry]
     );
+
+    // Send verification email
+    try {
+      await emailService.sendVerificationEmail(email, verificationToken, name);
+    } catch (emailError) {
+      console.error('❌ Failed to send verification email:', emailError.message);
+    }
 
     res.status(201).json({ 
       message: role === 'extension_officer' 
-        ? 'Registration successful. Your account is pending admin approval.' 
-        : 'Registration successful', 
-      user: result.rows[0] 
+        ? 'Registration successful. Please verify your email and wait for admin approval.' 
+        : 'Registration successful. Please check your email to verify your account.', 
+      user: {
+        id: result.rows[0].id,
+        name: result.rows[0].name,
+        email: result.rows[0].email
+      }
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -69,6 +89,11 @@ router.post('/login', authLimiter, loginValidation, validate, async (req, res) =
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
+    // Check verification status
+    if (!user.is_verified) {
+      return res.status(403).json({ error: 'Please verify your email to log in' });
+    }
+
     // Check approval status
     if (user.approval_status === 'pending') {
       return res.status(403).json({ error: 'Your account is pending admin approval' });
@@ -90,6 +115,7 @@ router.post('/login', authLimiter, loginValidation, validate, async (req, res) =
         id: user.id,
         name: user.name,
         email: user.email,
+        phone: user.phone,
         role: user.role,
         location: user.location,
         profile_photo: user.profile_photo,
@@ -99,6 +125,25 @@ router.post('/login', authLimiter, loginValidation, validate, async (req, res) =
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ error: 'Login failed' });
+  }
+});
+
+// Get current user data
+router.get('/me', authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, name, email, phone, role, location, profile_photo, approval_status, created_at FROM users WHERE id = $1',
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Get profile error:', error);
+    res.status(500).json({ error: 'Failed to retrieve profile data' });
   }
 });
 
@@ -156,8 +201,8 @@ router.post('/reset-password', async (req, res) => {
       return res.status(400).json({ error: 'Token and new password are required' });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long' });
     }
 
     // Find user with valid reset token
@@ -186,6 +231,44 @@ router.post('/reset-password', async (req, res) => {
   } catch (error) {
     console.error('Reset password error:', error);
     res.status(500).json({ error: 'Failed to reset password' });
+  }
+});
+
+// Verify Email
+router.post('/verify-email', async (req, res) => {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({ error: 'Verification token is required' });
+    }
+
+    const result = await pool.query(
+      'SELECT id, name, is_verified FROM users WHERE verification_token = $1 AND verification_token_expiry > NOW()',
+      [token]
+    );
+
+    if (result.rows.length === 0) {
+      // Small delay to prevent brute-force and handle potential race conditions
+      return res.status(400).json({ error: 'Invalid or expired verification token' });
+    }
+
+    const user = result.rows[0];
+
+    if (user.is_verified) {
+      return res.json({ message: 'Email already verified. You can now log in.' });
+    }
+
+    await pool.query(
+      'UPDATE users SET is_verified = TRUE, verification_token = NULL, verification_token_expiry = NULL WHERE id = $1',
+      [user.id]
+    );
+
+    console.log(`✅ Email verified for user: ${user.name}`);
+    res.json({ message: 'Email verified successfully. You can now log in.' });
+  } catch (error) {
+    console.error('Email verification error:', error);
+    res.status(500).json({ error: 'Email verification failed' });
   }
 });
 

@@ -3,17 +3,20 @@ import { useAuth } from '../context/AuthContext';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Navbar from './Navbar';
+import { getImageUrl } from '../utils/mediaUtils';
+import { useNotifications } from '../context/NotificationContext';
 
 const FarmerLayout = ({ children }) => {
   const { user } = useAuth();
   const { t } = useTranslation();
   const location = useLocation();
+  const { unreadByType } = useNotifications();
   const [profilePhotoUrl, setProfilePhotoUrl] = useState(null);
 
   // Update profile photo URL whenever user changes
   useEffect(() => {
     if (user?.profile_photo) {
-      setProfilePhotoUrl(`/api/uploads/profiles/${user.profile_photo}?t=${Date.now()}`);
+      setProfilePhotoUrl(getImageUrl(user.profile_photo, 'profiles'));
     } else {
       setProfilePhotoUrl(null);
     }
@@ -59,6 +62,7 @@ const FarmerLayout = ({ children }) => {
     {
       path: '/questions',
       label: t('nav.questions'),
+      badge: unreadByType['question_answered'] || 0,
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -116,16 +120,23 @@ const FarmerLayout = ({ children }) => {
                   <Link
                     key={item.path}
                     to={item.path}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                    className={`flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 ${
                       isActive
                         ? 'bg-gradient-to-r from-green-500 to-emerald-500 text-white shadow-md font-medium'
                         : 'text-gray-700 hover:bg-white hover:shadow-sm'
                     }`}
                   >
-                    <div className={`${isActive ? 'text-white' : 'text-gray-500'}`}>
-                      {item.icon}
+                    <div className="flex items-center gap-3">
+                      <div className={`${isActive ? 'text-white' : 'text-gray-500'}`}>
+                        {item.icon}
+                      </div>
+                      <span className="text-sm">{item.label}</span>
                     </div>
-                    <span className="text-sm">{item.label}</span>
+                    {item.badge > 0 && (
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-white text-green-600' : 'bg-red-500 text-white'}`}>
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    )}
                   </Link>
                 );
               })}

@@ -198,10 +198,13 @@ CREATE INDEX IF NOT EXISTS idx_forum_likes_user ON forum_post_likes(user_id);
 CREATE TABLE IF NOT EXISTS sms_logs (
   id SERIAL PRIMARY KEY,
   phone_number VARCHAR(20) NOT NULL,
-  message_in TEXT NOT NULL,
+  message_in TEXT,
   message_out TEXT,
+  direction VARCHAR(10) DEFAULT 'inbound' CHECK (direction IN ('inbound', 'outbound')),
   command_type VARCHAR(50),
-  status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'processed', 'failed')),
+  status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'processed', 'failed', 'sent')),
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  error_message TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   processed_at TIMESTAMP
 );

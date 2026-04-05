@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import axios from '../axios.config';
 import { useTranslation } from 'react-i18next';
+import { formatDate } from '../i18n/formatters';
 import FarmerLayout from '../components/FarmerLayout';
 import { useAuth } from '../context/AuthContext';
 
 const Weather = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [weather, setWeather] = useState(null);
   const [forecast, setForecast] = useState([]);
@@ -333,7 +334,7 @@ const Weather = () => {
                     className="bg-gradient-to-br from-gray-50 to-white rounded-xl p-5 text-center border border-gray-200 hover:shadow-lg hover:scale-105 hover:border-green-300 transition-all duration-300 cursor-pointer"
                   >
                     <p className="font-bold text-gray-900 mb-4 text-sm">
-                      {index === 0 ? t('weather.today') : new Date(day.dt * 1000).toLocaleDateString('en-US', { weekday: 'short' })}
+                      {index === 0 ? t('weather.today') : formatDate(day.dt * 1000, 'weekday')}
                     </p>
                     <div className="w-14 h-14 mx-auto mb-4">
                       {getWeatherIcon(day.weather[0].main)}

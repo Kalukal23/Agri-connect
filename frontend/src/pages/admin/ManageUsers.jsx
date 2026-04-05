@@ -4,13 +4,15 @@ import AdminLayout from '../../components/AdminLayout';
 import { useToast } from '../../context/ToastContext';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { formatDate } from '../../i18n/formatters';
 
 const ManageUsers = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [users, setUsers] = useState([]);
   const [pendingOfficers, setPendingOfficers] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [selectedDoc, setSelectedDoc] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null, type: 'danger' });
   const toast = useToast();
 
@@ -139,6 +141,7 @@ const ManageUsers = () => {
                     <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">{t('admin.email')}</th>
                     <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">{t('admin.phone')}</th>
                     <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">{t('admin.location')}</th>
+                    <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">{t('admin.verificationDocument')}</th>
                     <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">{t('admin.registered')}</th>
                     <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">{t('admin.actions')}</th>
                   </tr>
@@ -150,8 +153,20 @@ const ManageUsers = () => {
                       <td className="py-3 px-4 text-gray-600">{officer.email}</td>
                       <td className="py-3 px-4 text-gray-600">{officer.phone}</td>
                       <td className="py-3 px-4 text-gray-600">{t(`dynamic.regions.${officer.location.toLowerCase()}`)}</td>
+                      <td className="py-3 px-4">
+                        {officer.verification_document ? (
+                          <button 
+                            onClick={() => setSelectedDoc(officer.verification_document)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-md hover:bg-blue-100 transition-colors font-medium border border-blue-200"
+                          >
+                            <span>📄</span> {t('admin.viewDoc')}
+                          </button>
+                        ) : (
+                          <span className="text-gray-400 italic px-3 py-1.5">{t('admin.noDocument')}</span>
+                        )}
+                      </td>
                       <td className="py-3 px-4 text-sm text-gray-500">
-                        {new Date(officer.created_at).toLocaleDateString()}
+                        {formatDate(officer.created_at, 'short')}
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex gap-2">
@@ -313,6 +328,66 @@ const ManageUsers = () => {
         message={confirmDialog.message}
         type={confirmDialog.type}
       />
+
+      {/* Document Preview Modal */}
+      {selectedDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div 
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" 
+            onClick={() => setSelectedDoc(null)}
+          ></div>
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-4 border-b bg-gray-50">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl text-blue-600">📄</span>
+                <h3 className="text-lg font-bold text-gray-900">{t('admin.verificationDocument')}</h3>
+              </div>
+              <button 
+                onClick={() => setSelectedDoc(null)}
+                className="p-2 hover:bg-gray-200 rounded-full transition-colors"
+                aria-label="Close modal"
+              >
+                <svg className="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            {/* Modal Body */}
+            <div className="flex-1 overflow-auto bg-gray-100 p-4 min-h-[70vh]">
+              {selectedDoc.toLowerCase().endsWith('.pdf') ? (
+                <iframe
+                  src={`${axios.defaults.baseURL}/api/uploads/verifications/${selectedDoc}#toolbar=0`}
+                  className="w-full h-full min-h-[60vh] rounded-lg border shadow-inner"
+                  title="PDF Document Preview"
+                ></iframe>
+              ) : (
+                <div className="flex justify-center items-center h-full">
+                  <img
+                    src={`${axios.defaults.baseURL}/api/uploads/verifications/${selectedDoc}`}
+                    alt="Verification Document"
+                    className="max-w-full max-h-full object-contain rounded-lg shadow-lg"
+                    onError={(e) => {
+                      e.target.src = 'https://placehold.co/600x400/f3f4f6/9ca3af?text=Image+Load+Error';
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+            
+            {/* Modal Footer */}
+            <div className="p-4 border-t bg-gray-50 flex justify-end">
+              <button
+                onClick={() => setSelectedDoc(null)}
+                className="px-6 py-2 bg-gray-800 text-white rounded-lg font-medium hover:bg-gray-900 transition-colors shadow-sm"
+              >
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 };

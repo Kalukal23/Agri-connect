@@ -14,21 +14,32 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const initAuth = () => {
+    const initAuth = async () => {
       if (token && token !== 'undefined' && token !== 'null') {
-        const userDataString = localStorage.getItem('user');
-        if (userDataString && userDataString !== 'undefined' && userDataString !== 'null') {
-          try {
-            const userData = JSON.parse(userDataString);
-            setUser(userData);
-            axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-          } catch (error) {
-            console.error('Failed to parse user data:', error);
+        try {
+          axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+          const response = await axios.get('/api/auth/me');
+          const userData = response.data;
+          
+          setUser(userData);
+          localStorage.setItem('user', JSON.stringify(userData));
+        } catch (error) {
+          console.error('Failed to authenticate or fetch user data:', error);
+          const status = error.response?.status;
+          // 401 missing token, 403 invalid/expired JWT (backend jwt.verify), 404 user deleted
+          if (status === 401 || status === 403 || status === 404) {
             logout();
+          } else {
+            // Network or 5xx: keep last known user so UI works offline; token may still be valid
+            const userDataString = localStorage.getItem('user');
+            if (userDataString && userDataString !== 'undefined' && userDataString !== 'null') {
+              try {
+                setUser(JSON.parse(userDataString));
+              } catch (e) {
+                logout();
+              }
+            }
           }
-        } else {
-          // Token exists but user data is missing/invalid
-          logout();
         }
       } else {
         // Ensure everything is clean if no valid token
@@ -90,7 +101,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     updateUser,
     loading,
-    isAuthenticated: !!token,
+    isAuthenticated: !!token && !!user,
     isAdmin: user?.role === 'admin',
     isExtensionOfficer: user?.role === 'extension_officer',
     isFarmer: user?.role === 'farmer',

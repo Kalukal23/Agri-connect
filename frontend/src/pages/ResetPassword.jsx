@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../context/ToastContext';
 import Navbar from '../components/Navbar';
@@ -11,11 +11,10 @@ const ResetPassword = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [searchParams] = useSearchParams();
+  const { token } = useParams();
   const toast = useToast();
   const navigate = useNavigate();
   
-  const token = searchParams.get('token');
 
   useEffect(() => {
     if (!token) {

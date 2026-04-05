@@ -11,6 +11,7 @@ const ManageOfficers = () => {
   const [loading, setLoading] = useState(true);
   const toast = useToast();
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: null, type: 'danger' });
+  const [selectedDoc, setSelectedDoc] = useState(null); // Document to preview in modal
 
   useEffect(() => {
     fetchOfficers();
@@ -130,6 +131,7 @@ const ManageOfficers = () => {
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.name')}</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.email')}</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.verificationDocument')}</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.phone')}</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.location')}</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.actions')}</th>
@@ -140,8 +142,20 @@ const ManageOfficers = () => {
                     <tr key={officer.id}>
                       <td className="px-6 py-4 text-sm text-gray-900">{officer.name}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{officer.email}</td>
+                      <td className="px-6 py-4 text-sm">
+                        {officer.verification_document ? (
+                          <button 
+                            onClick={() => setSelectedDoc(officer.verification_document)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-md hover:bg-blue-100 transition-colors font-medium border border-blue-200"
+                          >
+                            <span>📄</span> {t('admin.viewDoc')}
+                          </button>
+                        ) : (
+                          <span className="text-gray-400 italic px-3 py-1.5">{t('admin.noDocument')}</span>
+                        )}
+                      </td>
                       <td className="px-6 py-4 text-sm text-gray-600">{officer.phone}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{t(`dynamic.regions.${officer.location.toLowerCase()}`)}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{officer.location ? t(`dynamic.regions.${officer.location.toLowerCase()}`) : ''}</td>
                       <td className="px-6 py-4 text-sm space-x-2">
                         <button
                           onClick={() => handleApprove(officer.id)}
@@ -172,6 +186,7 @@ const ManageOfficers = () => {
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.name')}</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.email')}</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.verificationDocument')}</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.phone')}</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.location')}</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">{t('admin.status')}</th>
@@ -183,8 +198,20 @@ const ManageOfficers = () => {
                   <tr key={officer.id}>
                     <td className="px-6 py-4 text-sm text-gray-900">{officer.name}</td>
                     <td className="px-6 py-4 text-sm text-gray-600">{officer.email}</td>
+                    <td className="px-6 py-4 text-sm">
+                      {officer.verification_document ? (
+                        <button 
+                          onClick={() => setSelectedDoc(officer.verification_document)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-md hover:bg-blue-100 transition-colors font-medium border border-blue-200"
+                        >
+                          <span>📄</span> {t('admin.viewDoc')}
+                        </button>
+                      ) : (
+                        <span className="text-gray-400 italic">{t('admin.noDocument')}</span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-sm text-gray-600">{officer.phone}</td>
-                    <td className="px-6 py-4 text-sm text-gray-600">{t(`dynamic.regions.${officer.location.toLowerCase()}`)}</td>
+                    <td className="px-6 py-4 text-sm text-gray-600">{officer.location ? t(`dynamic.regions.${officer.location.toLowerCase()}`) : ''}</td>
                     <td className="px-6 py-4 text-sm">{getStatusBadge(officer.approval_status)}</td>
                     <td className="px-6 py-4 text-sm space-x-2">
                       <button
@@ -261,6 +288,61 @@ const ManageOfficers = () => {
         message={confirmDialog.message}
         type={confirmDialog.type}
       />
+
+      {/* Document Preview Modal */}
+      {selectedDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-75 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-10">
+              <div className="flex items-center gap-3">
+                <div className="bg-blue-100 p-2 rounded-lg">
+                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                </div>
+                <h3 className="text-lg font-bold text-gray-900">{t('admin.verificationDocument')}</h3>
+              </div>
+              <button 
+                onClick={() => setSelectedDoc(null)}
+                className="p-2 hover:bg-gray-100 rounded-full text-gray-500 hover:text-gray-700 transition-colors"
+                title={t('common.close')}
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-auto p-2 bg-gray-100 flex items-center justify-center min-h-[500px]">
+              {selectedDoc.toLowerCase().endsWith('.pdf') ? (
+                <iframe 
+                  src={`${axios.defaults.baseURL || ''}/api/uploads/verifications/${selectedDoc}#toolbar=0`} 
+                  className="w-full h-full min-h-[70vh] rounded-lg shadow-inner bg-white"
+                  title="PDF Preview"
+                />
+              ) : (
+                <img 
+                  src={`${axios.defaults.baseURL || ''}/api/uploads/verifications/${selectedDoc}`} 
+                  alt="Verification Document" 
+                  className="max-w-full max-h-full object-contain rounded-lg shadow-lg bg-white"
+                />
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end">
+              <button 
+                onClick={() => setSelectedDoc(null)}
+                className="px-6 py-2.5 bg-gray-900 text-white rounded-xl font-bold hover:bg-gray-800 transition-all active:scale-95 shadow-lg"
+              >
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 };

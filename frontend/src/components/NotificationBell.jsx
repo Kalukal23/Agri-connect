@@ -1,72 +1,24 @@
-import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useNotifications } from '../context/NotificationContext';
 
 const NotificationBell = () => {
   const { t } = useTranslation();
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const [showDropdown, setShowDropdown] = useState(false);
-  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    fetchNotifications();
-    // Poll for new notifications every 30 seconds
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchNotifications = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-      
-      const response = await axios.get('/api/notifications?limit=10', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setNotifications(response.data.notifications);
-      setUnreadCount(response.data.unread_count);
-    } catch (error) {
-      console.error('Error fetching notifications:', error);
-    }
-  };
-
   const handleMarkAsRead = async (id, link) => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.patch(`/api/notifications/${id}/read`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setNotifications(notifications.map(n => 
-        n.id === id ? { ...n, is_read: true } : n
-      ));
-      setUnreadCount(Math.max(0, unreadCount - 1));
-      
-      if (link) {
-        navigate(link);
-        setShowDropdown(false);
-      }
-    } catch (error) {
-      console.error('Error marking notification as read:', error);
+    await markAsRead(id);
+    if (link) {
+      navigate(link);
+      setShowDropdown(false);
     }
   };
 
   const handleMarkAllAsRead = async () => {
-    try {
-      setLoading(true);
-      const token = localStorage.getItem('token');
-      await axios.patch('/api/notifications/read-all', {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setNotifications(notifications.map(n => ({ ...n, is_read: true })));
-      setUnreadCount(0);
-    } catch (error) {
-      console.error('Error marking all as read:', error);
-    } finally {
-      setLoading(false);
-    }
+    await markAllAsRead();
   };
 
   const getNotificationIcon = (type) => {
@@ -141,7 +93,6 @@ const NotificationBell = () => {
               {unreadCount > 0 && (
                 <button
                   onClick={handleMarkAllAsRead}
-                  disabled={loading}
                   className="text-sm text-blue-600 hover:text-blue-800"
                 >
                   {t('notifications.markAllRead')}

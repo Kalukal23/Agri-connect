@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { authenticateToken, authorizeExtensionOfficer } = require('../middleware/auth');
+const { authenticateToken, authorize } = require('../middleware/auth');
 const { cropValidation, validate } = require('../middleware/validator');
 
 // Get all crops
 router.get('/', authenticateToken, async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM crops ORDER BY name ASC');
+    const result = await pool.query('SELECT * FROM crops ORDER BY id ASC');
     res.json(result.rows);
   } catch (error) {
     console.error('Get crops error:', error);
@@ -16,7 +16,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // Create crop (Extension Officer only)
-router.post('/', authenticateToken, authorizeExtensionOfficer, cropValidation, validate, async (req, res) => {
+router.post('/', authenticateToken, authorize(['extension_officer']), cropValidation, validate, async (req, res) => {
   try {
     const { name, category } = req.body;
 
@@ -36,7 +36,7 @@ router.post('/', authenticateToken, authorizeExtensionOfficer, cropValidation, v
 });
 
 // Update crop (Extension Officer only)
-router.patch('/:id', authenticateToken, authorizeExtensionOfficer, cropValidation, validate, async (req, res) => {
+router.patch('/:id', authenticateToken, authorize(['extension_officer']), cropValidation, validate, async (req, res) => {
   try {
     const { id } = req.params;
     const { name, category } = req.body;
@@ -58,7 +58,7 @@ router.patch('/:id', authenticateToken, authorizeExtensionOfficer, cropValidatio
 });
 
 // Delete crop (Extension Officer only)
-router.delete('/:id', authenticateToken, authorizeExtensionOfficer, async (req, res) => {
+router.delete('/:id', authenticateToken, authorize(['extension_officer']), async (req, res) => {
   try {
     const { id } = req.params;
     const result = await pool.query('DELETE FROM crops WHERE id = $1 RETURNING id', [id]);

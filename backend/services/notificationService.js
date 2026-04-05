@@ -20,6 +20,7 @@ class NotificationService {
 
   // Create notifications for multiple users
   async createBulkNotifications(userIds, type, message, link = null) {
+    if (!userIds || userIds.length === 0) return [];
     try {
       const values = userIds.map((userId, index) => 
         `($${index * 4 + 1}, $${index * 4 + 2}, $${index * 4 + 3}, $${index * 4 + 4})`
@@ -63,14 +64,43 @@ class NotificationService {
     }
   }
 
-  // Notify farmers about weather alerts (location-based)
-  async notifyWeatherAlert(location, alertType, severity, message) {
+  // Notify farmers about weather alerts (location-based, or all farmers if notifyAll)
+  async notifyWeatherAlert(location, alertType, severity, message, options = {}) {
+    const notifyAll = Boolean(options.notifyAll);
+
     try {
-      const farmersResult = await pool.query(
-        "SELECT id, phone, name FROM users WHERE role = 'farmer' AND location ILIKE $1",
-        [`%${location}%`]
-      );
-      
+      let farmersResult;
+
+      if (notifyAll) {
+        farmersResult = await pool.query(
+          `SELECT id, phone, name, location FROM users WHERE role = 'farmer'`
+        );
+      } else {
+        const compact = String(location)
+          .replace(/\s+/g, '')
+          .replace(/-/g, '')
+          .toLowerCase();
+
+        // Match profile location loosely: "Bahirdar" still matches farmer "Bahir Dar"
+        farmersResult = await pool.query(
+          `SELECT id, phone, name, location FROM users
+           WHERE role = 'farmer'
+           AND (
+             location ILIKE $1
+             OR regexp_replace(lower(trim(coalesce(location, ''))), E'[\\s-]+', '', 'g') LIKE '%' || $2 || '%'
+             OR $2 LIKE '%' || regexp_replace(lower(trim(coalesce(location, ''))), E'[\\s-]+', '', 'g') || '%'
+           )`,
+          [`%${location}%`, compact]
+        );
+      }
+
+      if (farmersResult.rows.length === 0) {
+        console.warn(
+          `[Weather alert SMS] No farmers matched${notifyAll ? ' (notify all was used but no farmers exist)' : ` location "${location}"`}. ` +
+            (notifyAll ? '' : 'Farmers are matched by users.location (ILIKE and space-insensitive).')
+        );
+      }
+
       const farmerIds = farmersResult.rows.map(row => row.id);
       
       // Create in-app notifications
@@ -85,7 +115,10 @@ class NotificationService {
 
       // Send SMS notifications to farmers with phone numbers
       const smsResults = {
+        notifyAll,
         total: farmersResult.rows.length,
+        withPhone: 0,
+        skippedNoPhone: 0,
         sent: 0,
         failed: 0,
         errors: []
@@ -93,6 +126,7 @@ class NotificationService {
 
       for (const farmer of farmersResult.rows) {
         if (farmer.phone) {
+          smsResults.withPhone += 1;
           // Format SMS message (keep it concise for SMS)
           const smsMessage = `AgriConnect Alert: ${severity.toUpperCase()} ${alertType} in ${location}. ${message.substring(0, 100)}${message.length > 100 ? '...' : ''}`;
           
@@ -101,27 +135,33 @@ class NotificationService {
           if (result.success) {
             smsResults.sent++;
             
-            // Log successful SMS
+            // Log successful SMS (using existing schema columns)
             await pool.query(
-              `INSERT INTO sms_logs (phone_number, message, status, direction, user_id)
-               VALUES ($1, $2, $3, $4, $5)`,
-              [farmer.phone, smsMessage, 'sent', 'outbound', farmer.id]
+              `INSERT INTO sms_logs (phone_number, message_in, message_out, status, command_type)
+               VALUES ($1, $2, $3, 'processed', 'ALERT')`,
+              [farmer.phone, '', smsMessage]
             );
           } else {
             smsResults.failed++;
             smsResults.errors.push({ phone: farmer.phone, error: result.error });
             
-            // Log failed SMS
+            // Log failed SMS (using existing schema columns)
             await pool.query(
-              `INSERT INTO sms_logs (phone_number, message, status, direction, user_id, error_message)
-               VALUES ($1, $2, $3, $4, $5, $6)`,
-              [farmer.phone, smsMessage, 'failed', 'outbound', farmer.id, result.error]
+              `INSERT INTO sms_logs (phone_number, message_in, message_out, status, command_type)
+               VALUES ($1, $2, $3, 'failed', 'ALERT')`,
+              [farmer.phone, '', smsMessage]
             );
           }
+        } else {
+          smsResults.skippedNoPhone += 1;
         }
       }
 
-      console.log(`Weather Alert SMS Summary: ${smsResults.sent} sent, ${smsResults.failed} failed out of ${smsResults.total} farmers`);
+      console.log(
+        `Weather Alert SMS: ${smsResults.sent} sent, ${smsResults.failed} failed, ` +
+          `${smsResults.skippedNoPhone} matched but no phone, ${smsResults.total} farmers ` +
+          (notifyAll ? '(notify all)' : 'matched location')
+      );
       
       return smsResults;
     } catch (error) {
@@ -171,6 +211,28 @@ class NotificationService {
       );
     } catch (error) {
       console.error('Error notifying question answered:', error);
+    }
+  }
+
+  // Notify extension officers when a new question is posted
+  async notifyNewQuestion(farmerName, questionId) {
+    try {
+      const officersResult = await pool.query(
+        "SELECT id FROM users WHERE role = 'extension_officer'"
+      );
+      
+      const officerIds = officersResult.rows.map(row => row.id);
+      
+      if (officerIds.length > 0) {
+        await this.createBulkNotifications(
+          officerIds,
+          'new_question',
+          `New question posted by ${farmerName}`,
+          `/extension/questions`
+        );
+      }
+    } catch (error) {
+      console.error('Error notifying new question:', error);
     }
   }
 }

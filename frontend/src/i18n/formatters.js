@@ -6,14 +6,56 @@ import i18n from './config';
  * @param {string} format - 'long' or 'short' format
  * @returns {string} Formatted date string
  */
-export const formatDate = (date, format = 'long') => {
+export const formatDate = (date, format = 'long', includeTime = false) => {
   try {
-    const locale = i18n.language === 'am' ? 'am-ET' : 'en-US';
-    const options = format === 'long' 
-      ? { year: 'numeric', month: 'long', day: 'numeric' }
-      : { year: 'numeric', month: 'short', day: 'numeric' };
+    const d = new Date(date);
+    if (i18n.language === 'am') {
+      const day = d.getDate();
+      const monthIndex = d.getMonth();
+      const year = d.getFullYear();
+      const weekdayIndex = d.getDay();
+      
+      const monthKeys = [
+        'january', 'february', 'march', 'april', 'may', 'june',
+        'july', 'august', 'september', 'october', 'november', 'december'
+      ];
+      const dayKeys = [
+        'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'
+      ];
+      
+      const amharicMonth = i18n.t(`time.months.${monthKeys[monthIndex]}`);
+      const amharicDay = i18n.t(`time.days.${dayKeys[weekdayIndex]}`);
+      
+      if (format === 'weekday') {
+        return amharicDay;
+      }
+      
+      let formatted = `${amharicMonth} ${day} ${year}`;
+      
+      if (includeTime) {
+        const hours = d.getHours();
+        const minutes = d.getMinutes().toString().padStart(2, '0');
+        const period = hours >= 12 ? 'ከሰዓት በኋላ' : 'ጥዋት';
+        const displayHours = hours % 12 || 12;
+        formatted += ` ${displayHours}:${minutes} ${period}`;
+      }
+      
+      return formatted;
+    }
     
-    return new Date(date).toLocaleDateString(locale, options);
+    const options = {
+      year: format === 'weekday' ? undefined : 'numeric',
+      month: format === 'long' ? 'long' : format === 'short' ? 'short' : undefined,
+      day: format === 'weekday' ? undefined : 'numeric',
+      weekday: format === 'weekday' ? 'short' : undefined
+    };
+    
+    if (includeTime) {
+      options.hour = '2-digit';
+      options.minute = '2-digit';
+    }
+    
+    return d.toLocaleDateString('en-US', options);
   } catch (error) {
     console.error('Date formatting error:', error);
     return String(date);
@@ -93,13 +135,17 @@ export const formatCurrency = (amount) => {
  */
 export const translateDynamic = (key, fallback) => {
   try {
-    const translated = i18n.t(`dynamic.${key}`, { defaultValue: null });
+    const fullKey = `dynamic.${key}`;
+    const exists = i18n.exists(fullKey);
     
-    if (!translated && process.env.NODE_ENV === 'development') {
-      console.warn(`Missing dynamic translation: dynamic.${key}`);
+    if (!exists) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn(`Missing dynamic translation: ${fullKey}`);
+      }
+      return fallback;
     }
     
-    return translated || fallback;
+    return i18n.t(fullKey);
   } catch (error) {
     console.error('Dynamic translation error:', error);
     return fallback;

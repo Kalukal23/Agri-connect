@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import FarmerLayout from '../components/FarmerLayout';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
-import { formatDate } from '../i18n/formatters';
+import { formatDate, formatCurrency, translateDynamic } from '../i18n/formatters';
 
 const FarmerDashboard = () => {
   const { t } = useTranslation();
@@ -72,14 +72,14 @@ const FarmerDashboard = () => {
       <div className="p-4 lg:p-6">
         {/* Header for mobile */}
         <div className="mb-6 lg:hidden">
-          <h1 className="text-2xl font-bold mb-1">{t('dashboard.welcome')}, {user.name}!</h1>
-          <p className="text-gray-600 text-sm">📍 {user.location}</p>
+          <h1 className="text-2xl font-bold mb-1">{t('dashboard.welcome')}, {user?.name || t('common.user')}!</h1>
+          <p className="text-gray-600 text-sm">📍 {user?.location || t('common.unknownLocation')}</p>
         </div>
 
         {/* Weather Alerts */}
         {alerts.length > 0 && (
           <div className="mb-6">
-            <h2 className="text-xl font-bold mb-3">⚠️ Weather Alerts</h2>
+            <h2 className="text-xl font-bold mb-3">⚠️ {t('admin.weatherAlerts')}</h2>
             <div className="space-y-3">
               {alerts.map((alert) => (
                 <div
@@ -90,9 +90,11 @@ const FarmerDashboard = () => {
                     <span className="text-2xl mr-3">{getAlertIcon(alert.alert_type)}</span>
                     <div className="flex-1">
                       <div className="flex items-center justify-between mb-1">
-                        <h3 className="font-bold">{alert.alert_type}</h3>
+                        <h3 className="font-bold">
+                          {t(`weather.${alert.alert_type.charAt(0).toLowerCase() + alert.alert_type.slice(1).replace(/ /g, '')}`, { defaultValue: alert.alert_type })}
+                        </h3>
                         <span className="text-xs font-medium px-2 py-1 rounded-full bg-white bg-opacity-50">
-                          {alert.severity.toUpperCase()}
+                          {t(`dashboard.severity.${alert.severity.toLowerCase()}`, { defaultValue: alert.severity }).toUpperCase()}
                         </span>
                       </div>
                       <p className="text-sm mb-1">{alert.message}</p>
@@ -113,21 +115,23 @@ const FarmerDashboard = () => {
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-xl font-bold">📚 {t('advice.title')}</h2>
               <Link to="/advice" className="text-green-600 hover:text-green-700 font-medium text-sm">
-                {t('common.view')} {t('common.actions')} →
+                {t('common.view')} {t('common.all')} →
               </Link>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {recentAdvice.map((article) => (
                 <Link 
                   key={article.id} 
-                  to="/advice" 
+                  to={`/advice?article=${article.id}`} 
                   className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition cursor-pointer"
                 >
                   <span className="text-xs px-2 py-1 bg-green-100 text-green-700 rounded-full font-medium">
-                    {article.category}
+                    {article.category ? translateDynamic(`categories.${article.category.toLowerCase()}`, article.category) : t('nav.advice')}
                   </span>
                   <h3 className="font-bold text-sm mt-3 mb-2 text-gray-800">{article.title}</h3>
-                  <p className="text-gray-600 text-xs mb-2">{article.content.substring(0, 80)}...</p>
+                  <p className="text-gray-600 text-xs mb-2">
+                    {article.content ? (article.content.length > 80 ? `${article.content.substring(0, 80)}...` : article.content) : ''}
+                  </p>
                   <p className="text-xs text-gray-400">
                     {formatDate(article.created_at)}
                   </p>
@@ -142,7 +146,7 @@ const FarmerDashboard = () => {
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg sm:text-xl font-bold">🌾 {t('marketPrices.title')}</h2>
             <Link to="/prices" className="text-green-600 hover:text-green-700 font-medium text-xs sm:text-sm">
-              {t('common.view')} {t('common.actions')} →
+              {t('common.view')} {t('common.all')} →
             </Link>
           </div>
           <div className="overflow-x-auto -mx-4 sm:mx-0">
@@ -158,9 +162,9 @@ const FarmerDashboard = () => {
               <tbody>
                 {prices.map((price) => (
                   <tr key={price.id} className="border-b hover:bg-gray-50 transition">
-                    <td className="py-3 px-2 sm:px-4 font-medium text-gray-800 text-xs sm:text-sm">{price.crop_name}</td>
-                    <td className="py-3 px-2 sm:px-4 text-gray-600 text-xs sm:text-sm">{price.market_name}</td>
-                    <td className="py-3 px-2 sm:px-4 font-bold text-green-600 text-xs sm:text-sm">{price.price} ETB</td>
+                    <td className="py-3 px-2 sm:px-4 font-medium text-gray-800 text-xs sm:text-sm">{translateDynamic(`crops.${price.crop_name.toLowerCase()}`, price.crop_name)}</td>
+                    <td className="py-3 px-2 sm:px-4 text-gray-600 text-xs sm:text-sm">{translateDynamic(`markets.${price.market_name.toLowerCase()}`, price.market_name)}</td>
+                    <td className="py-3 px-2 sm:px-4 font-bold text-green-600 text-xs sm:text-sm">{formatCurrency(price.price)} / {t('marketPrices.perKg')}</td>
                     <td className="py-3 px-2 sm:px-4 text-xs text-gray-500 hidden sm:table-cell">{formatDate(price.date_updated)}</td>
                   </tr>
                 ))}
