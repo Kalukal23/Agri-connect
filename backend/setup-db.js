@@ -1,6 +1,7 @@
 const { Client } = require('pg');
 const fs = require('fs');
 const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 async function setupDatabase() {
   // Check if running in production (Render) or local
@@ -42,10 +43,10 @@ async function setupDatabase() {
     // Local development: Create database and tables
     console.log('Running in local development mode...');
     const client = new Client({
-      host: 'localhost',
-      port: 5432,
-      user: 'postgres',
-      password: 'admin',
+      host: process.env.DB_HOST || 'localhost',
+      port: process.env.DB_PORT || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'admin',
       database: 'postgres'
     });
 
@@ -55,11 +56,11 @@ async function setupDatabase() {
 
       // Create database
       try {
-        await client.query('CREATE DATABASE agriconnect');
-        console.log('✓ Database "agriconnect" created');
+        await client.query('CREATE DATABASE "agri-winner"');
+        console.log('✓ Database "agri-winner" created');
       } catch (err) {
         if (err.code === '42P04') {
-          console.log('✓ Database "agriconnect" already exists');
+          console.log('✓ Database "agri-winner" already exists');
         } else {
           throw err;
         }
@@ -67,17 +68,17 @@ async function setupDatabase() {
 
       await client.end();
 
-      // Connect to agriconnect database to create tables
+      // Connect to agri-winner database to create tables
       const dbClient = new Client({
-        host: 'localhost',
-        port: 5432,
-        user: 'postgres',
-        password: 'admin',
-        database: 'agriconnect'
+        host: process.env.DB_HOST || 'localhost',
+        port: process.env.DB_PORT || 5432,
+        user: process.env.DB_USER || 'postgres',
+        password: process.env.DB_PASSWORD || 'admin',
+        database: 'agri-winner'
       });
 
       await dbClient.connect();
-      console.log('Connected to agriconnect database');
+      console.log('Connected to agri-winner database');
 
       // Read and execute schema
       const schema = fs.readFileSync(path.join(__dirname, 'config', 'db-schema.sql'), 'utf8');

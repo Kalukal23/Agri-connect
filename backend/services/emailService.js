@@ -9,9 +9,6 @@ class EmailService {
   }
 
   async initializeService() {
-    // Temporarily disabled external services for development
-    console.log('⚠️  Service using development mode - emails will be logged only');
-    /*
     // Try to use Resend if API key is provided
     if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY !== 're_your_api_key_here') {
       try {
@@ -22,9 +19,7 @@ class EmailService {
         console.error('❌ Resend initialization error:', error.message);
       }
     }
-    */
 
-    /*
     // Try to use configured SMTP next
     if (process.env.EMAIL_HOST && 
         process.env.EMAIL_USER && 
@@ -53,9 +48,7 @@ class EmailService {
         console.log('🔄 Falling back to test email service...');
       }
     }
-    */
 
-    /*
     // Fallback to Ethereal Email for development if neither above is available
     try {
       console.log('🔄 Setting up test email service (Ethereal)...');
@@ -76,9 +69,8 @@ class EmailService {
       console.log('🌐 View emails at: https://ethereal.email/');
     } catch (error) {
       console.error('❌ Failed to set up test email service:', error.message);
-      console.log('⚠️  Using development mode - emails will be logged only');
+      console.log('⚠️  Service using development mode - emails will be logged only');
     }
-    */
   }
 
   async sendEmail({ to, subject, html, text }) {

@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS users (
   location VARCHAR(255),
   profile_photo VARCHAR(255),
   approval_status VARCHAR(20) DEFAULT 'approved' CHECK (approval_status IN ('pending', 'approved', 'banned')),
+  verification_document VARCHAR(500),
+  is_verified BOOLEAN DEFAULT FALSE,
+  verification_token VARCHAR(255),
+  verification_token_expiry TIMESTAMP,
   reset_token VARCHAR(255),
   reset_token_expiry TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

@@ -125,7 +125,7 @@ const ManageOfficers = () => {
         {pendingOfficers.length > 0 && (
           <div className="mb-8">
             <h2 className="text-xl font-semibold mb-4 text-gray-700">{t('admin.pendingApprovals')} ({pendingOfficers.length})</h2>
-            <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="bg-white rounded-lg shadow overflow-x-auto">
               <table className="min-w-full">
                 <thead className="bg-gray-50">
                   <tr>
@@ -156,19 +156,21 @@ const ManageOfficers = () => {
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600">{officer.phone}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{officer.location ? t(`dynamic.regions.${officer.location.toLowerCase()}`) : ''}</td>
-                      <td className="px-6 py-4 text-sm space-x-2">
-                        <button
-                          onClick={() => handleApprove(officer.id)}
-                          className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-                        >
-                          {t('admin.approve')}
-                        </button>
-                        <button
-                          onClick={() => handleDelete(officer.id)}
-                          className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-                        >
-                          {t('common.delete')}
-                        </button>
+                      <td className="px-6 py-4 text-sm">
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <button
+                            onClick={() => handleApprove(officer.id)}
+                            className="bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 transition-colors text-sm font-medium"
+                          >
+                            {t('admin.approve')}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(officer.id)}
+                            className="bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 transition-colors text-sm font-medium"
+                          >
+                            {t('common.delete')}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -180,7 +182,7 @@ const ManageOfficers = () => {
 
         <div className="mb-8">
           <h2 className="text-xl font-semibold mb-4 text-gray-700">{t('admin.approvedOfficers')} ({approvedOfficers.length})</h2>
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <div className="bg-white rounded-lg shadow overflow-x-auto">
             <table className="min-w-full">
               <thead className="bg-gray-50">
                 <tr>
@@ -213,19 +215,21 @@ const ManageOfficers = () => {
                     <td className="px-6 py-4 text-sm text-gray-600">{officer.phone}</td>
                     <td className="px-6 py-4 text-sm text-gray-600">{officer.location ? t(`dynamic.regions.${officer.location.toLowerCase()}`) : ''}</td>
                     <td className="px-6 py-4 text-sm">{getStatusBadge(officer.approval_status)}</td>
-                    <td className="px-6 py-4 text-sm space-x-2">
-                      <button
-                        onClick={() => handleBan(officer.id)}
-                        className="bg-orange-600 text-white px-4 py-2 rounded hover:bg-orange-700"
-                      >
-                        {t('admin.ban')}
-                      </button>
-                      <button
-                        onClick={() => handleDelete(officer.id)}
-                        className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-                      >
-                        {t('common.delete')}
-                      </button>
+                    <td className="px-6 py-4 text-sm">
+                      <div className="flex items-center gap-2 whitespace-nowrap">
+                        <button
+                          onClick={() => handleBan(officer.id)}
+                          className="bg-orange-600 text-white px-3 py-1.5 rounded hover:bg-orange-700 transition-colors text-sm font-medium"
+                        >
+                          {t('admin.ban')}
+                        </button>
+                        <button
+                          onClick={() => handleDelete(officer.id)}
+                          className="bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 transition-colors text-sm font-medium"
+                        >
+                          {t('common.delete')}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -237,7 +241,7 @@ const ManageOfficers = () => {
         {bannedOfficers.length > 0 && (
           <div>
             <h2 className="text-xl font-semibold mb-4 text-gray-700">{t('admin.bannedOfficers')} ({bannedOfficers.length})</h2>
-            <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="bg-white rounded-lg shadow overflow-x-auto">
               <table className="min-w-full">
                 <thead className="bg-gray-50">
                   <tr>
@@ -257,19 +261,21 @@ const ManageOfficers = () => {
                       <td className="px-6 py-4 text-sm text-gray-600">{officer.phone}</td>
                       <td className="px-6 py-4 text-sm text-gray-600">{t(`dynamic.regions.${officer.location.toLowerCase()}`)}</td>
                       <td className="px-6 py-4 text-sm">{getStatusBadge(officer.approval_status)}</td>
-                      <td className="px-6 py-4 text-sm space-x-2">
-                        <button
-                          onClick={() => handleUnban(officer.id)}
-                          className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-                        >
-                          {t('admin.unban')}
-                        </button>
-                        <button
-                          onClick={() => handleDelete(officer.id)}
-                          className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-                        >
-                          {t('common.delete')}
-                        </button>
+                      <td className="px-6 py-4 text-sm">
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <button
+                            onClick={() => handleUnban(officer.id)}
+                            className="bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 transition-colors text-sm font-medium"
+                          >
+                            {t('admin.unban')}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(officer.id)}
+                            className="bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 transition-colors text-sm font-medium"
+                          >
+                            {t('common.delete')}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

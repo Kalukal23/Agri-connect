@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const { Pool } = require('pg');
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 // Use DATABASE_URL for production (Render) or individual vars for local
 const poolConfig = process.env.DATABASE_URL
