@@ -19,7 +19,8 @@ services:
         value: "*"
 
   # Frontend (Static Site)
-  - type: static
+  - type: web
+    env: static
     name: agriconnect-frontend
     buildCommand: cd frontend && npm install && npm run build
     staticPublishPath: ./frontend/dist
