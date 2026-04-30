@@ -89,10 +89,10 @@ router.post('/login', authLimiter, loginValidation, validate, async (req, res) =
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    // Check verification status
-    if (!user.is_verified) {
-      return res.status(403).json({ error: 'Please verify your email to log in' });
-    }
+    // Check verification status has been disabled by user request
+    // if (!user.is_verified) {
+    //   return res.status(403).json({ error: 'Please verify your email to log in' });
+    // }
 
     // Check approval status
     if (user.approval_status === 'pending') {
