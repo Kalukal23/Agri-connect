@@ -86,6 +86,9 @@ CREATE TABLE IF NOT EXISTS farmer_questions (
   question TEXT NOT NULL,
   category VARCHAR(100),
   status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'answered')),
+  image_url VARCHAR(500),
+  video_url VARCHAR(500),
+  audio_url VARCHAR(500),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -168,6 +171,9 @@ CREATE TABLE IF NOT EXISTS forum_posts (
   is_pinned BOOLEAN DEFAULT FALSE,
   likes_count INTEGER DEFAULT 0,
   comments_count INTEGER DEFAULT 0,
+  image_url VARCHAR(500),
+  video_url VARCHAR(500),
+  audio_url VARCHAR(500),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -222,7 +228,7 @@ CREATE INDEX IF NOT EXISTS idx_sms_status ON sms_logs(status);
 CREATE TABLE IF NOT EXISTS notifications (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  type VARCHAR(50) NOT NULL CHECK (type IN ('advice', 'weather_alert', 'price_change', 'question_answered')),
+  type VARCHAR(50) NOT NULL CHECK (type IN ('advice', 'weather_alert', 'price_change', 'question_answered', 'new_question')),
   message TEXT NOT NULL,
   link VARCHAR(255),
   is_read BOOLEAN DEFAULT FALSE,

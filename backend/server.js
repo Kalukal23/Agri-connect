@@ -3,8 +3,12 @@ const path = require('path');
 const cors = require('cors');
 const compression = require('compression');
 require('dotenv').config();
+const migrate = require('./scripts/migrate');
 
 const app = express();
+
+// Run database migrations
+migrate();
 
 // Middleware
 app.use(cors({ origin: process.env.CORS_ORIGIN }));
